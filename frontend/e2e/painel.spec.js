@@ -4,7 +4,7 @@ test("abre com os seis ativos, sem erro e sem cortar a tela", async ({ page }) =
   const erros = [];
   page.on("pageerror", (e) => erros.push(e.message));
   await page.goto("/");
-  await expect(page).toHaveTitle("Painel de Mercado");
+  await expect(page).toHaveTitle("CoinView");
   await expect(page.locator("tbody tr")).toHaveCount(6);
   await expect(page.getByText(/^Fechamento de \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
   await expect(page.getByRole("img", { name: "Gráfico do preço" })).toBeVisible();

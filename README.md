@@ -1,4 +1,4 @@
-# Painel de Mercado
+# CoinView
 
 Criptomoedas e fundos imobiliários explicados para quem está começando. O painel mostra o preço, a tendência e o que os indicadores querem dizer, em linguagem simples.
 

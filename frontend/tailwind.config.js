@@ -12,6 +12,7 @@ export default {
       ),
       fontFamily: {
         sans: ["Inter Variable", "Inter", "system-ui", "sans-serif"],
+        logo: ["Roboto", "sans-serif"],
         // Só para números em destaque: preço e variação
         numero: ["JetBrains Mono Variable", "JetBrains Mono", "ui-monospace", "monospace"],
       },

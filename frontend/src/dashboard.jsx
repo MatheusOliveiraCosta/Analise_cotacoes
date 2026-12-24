@@ -29,8 +29,9 @@ function Topo({ busca, onBusca, atualizado }) {
   return (
     <header className="sticky top-0 z-20 bg-fundo border-b border-linha">
       <div className="max-w-[1440px] mx-auto px-4 md:px-8 h-16 flex items-center gap-3 md:gap-6">
-        <a href="./" className="flex items-center gap-2.5 font-bold text-lg tracking-tight">
-          <Marca /><span className="hidden sm:inline whitespace-nowrap">Painel de Mercado</span>
+        <a href="./" aria-label="CoinView, página inicial" className="flex items-center gap-0.5 font-logo text-xl">
+          {/* No logo, o símbolo faz o papel da letra C */}
+          <Marca /><span aria-hidden="true" className="hidden sm:inline">oinView</span>
         </a>
         <label className="flex-1 md:flex-none md:w-80 md:ml-auto min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
           <Icone nome="busca" className="w-4 h-4" />
