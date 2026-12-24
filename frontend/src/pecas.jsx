@@ -1,4 +1,5 @@
-import { corDe, pct } from "./formato.js";
+import { corDe, moeda, pct } from "./formato.js";
+import { usePreco } from "./vivo.js";
 
 const DESENHOS = {
   busca: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4",
@@ -14,17 +15,20 @@ export function Icone({ nome, className = "w-5 h-5" }) {
   );
 }
 
-// Círculo = cripto, quadrado = fundo imobiliário.
-const SIMBOLOS = {
-  "BTC-USD": ["₿", "#ffc05c"],
-  "ETH-USD": ["Ξ", "#a1b5d8"],
-  "SOL-USD": ["S", "#5cece8"],
-};
+// Círculo = cripto, quadrado = fundo, contorno = moeda de país.
+const CONHECIDOS = { "c:bitcoin": ["₿", 0], "c:ethereum": ["Ξ", 1], "c:solana": ["S", 2] };
+const FUNDOS = ["#ffc05c", "#a1b5d8", "#5cece8", "#cdd7ea", "#98f7f1", "#fb9aa8", "#6ee7b7"];
 export function Simbolo({ a, grande }) {
-  const [letra, fundo] = SIMBOLOS[a.ticker] ?? [a.ticker.slice(0, 2), a.classe === "FII" ? "#cdd7ea" : "#a1b5d8"];
+  const [letra, i] = CONHECIDOS[a.id] ?? [
+    a.tipo === "moeda" ? a.cod : a.tipo === "fundo" ? a.sigla : a.cod.slice(0, a.tipo === "cripto" ? 1 : 2),
+    a.tipo === "cripto" ? [...a.id].reduce((s, c) => s + c.codePointAt(0), 0) % FUNDOS.length : 3,
+  ];
+  const curta = [...letra].length === 1;
+  const tamanho = grande ? (curta ? "text-xl" : a.tipo === "moeda" ? "text-sm" : "text-base") : curta ? "text-base" : a.tipo === "moeda" ? "text-[11px]" : "text-xs";
   return (
-    <span aria-hidden="true" style={{ background: fundo }}
-      className={`grid place-items-center flex-none font-bold text-[#1a2235] ${a.classe === "FII" ? "rounded-md" : "rounded-full"} ${grande ? "w-11 h-11 text-base" : "w-8 h-8 text-xs"} ${letra.length === 1 ? (grande ? "text-xl" : "text-base") : ""}`}>
+    <span aria-hidden="true" style={a.tipo === "moeda" ? undefined : { background: FUNDOS[i] }}
+      className={`grid place-items-center flex-none font-bold ${grande ? "w-11 h-11" : "w-8 h-8"} ${tamanho} ${
+        a.tipo === "moeda" ? "rounded-full border border-texto-3 text-texto" : `text-[#1a2235] ${a.tipo === "cripto" ? "rounded-full" : "rounded-md"}`}`}>
       {letra}
     </span>
   );
@@ -32,6 +36,14 @@ export function Simbolo({ a, grande }) {
 
 export function Variacao({ v, className = "" }) {
   return <span className={`font-numero font-medium whitespace-nowrap ${corDe(v)} ${className}`}>{pct(v)}</span>;
+}
+
+/** Preço e variação que se atualizam sozinhos. */
+export function PrecoVivo({ a }) {
+  return moeda(usePreco(a).preco, a.moeda);
+}
+export function DiaVivo({ a, className }) {
+  return <Variacao v={usePreco(a).dia} className={className} />;
 }
 
 export function Marca() {

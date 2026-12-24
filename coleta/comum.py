@@ -59,7 +59,7 @@ def resumir(valores, pontos=24):
 # Termos do registro que se repetem em quase todo fundo. Do mais longo para o mais curto.
 _SOBRAS = [
     r"-? ?RESPONSABILIDADE LIMITADA", r"-? ?RESP\.? ?(LIMITADA|LTDA|LIM)\b\.?", r"-? ?\bRL$", r"FDO\.? INV\.? IMOB\w*\.?",
-    r"FUNDOS? DE INVESTIMENTOS?( FINANCEIROS?)?( EM COTAS)?( DE FUNDOS? DE INVESTIMENTOS?)?( FINANCEIROS?)?",
+    r"FUNDOS? DE INVESTIMENTOS?( FINANCEIROS?)?( EM COTAS)?( DE FUNDOS? DE INVESTIMENTOS?)?( FINANCEIROS?| IMOBILI[ÁA]RIOS?)?",
     r"(D[AE] )?CLASSES? DE INVESTIMENTOS?( FINANCEIROS?)?( EM COTAS)?", r"(D[AE] )?CLASSES? ([ÚU]NICAS? )?DE (COTAS|[ÍI]NDICE)",
     r"FUNDO DE [ÍI]NDICE", r"FIC DE CLASSES? DE FIF", r"CLASSE [ÚU]NICA", r"FI FINANCEIRO", r"EM COTAS DE", r"IMOBILI[ÁA]RIO(?= *-? *FII)",
     r"(D[AE] )?\bCIC\b", r"\bFIF\b",

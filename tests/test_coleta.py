@@ -11,6 +11,7 @@ from coleta.comum import arred, nome_curto, resumir
     ("MAXI RENDA FUNDO DE INVESTIMENTO IMOBILIÁRIO - FII - RESPONSABILIDADE LIMITADA", "Maxi Renda FII"),
     ("ISHARES IBOVESPA CLASSE DE ÍNDICE - RESPONSABILIDADE LIMITADA", "iShares Ibovespa"),
     ("ITAÚ PRIVILÈGE RENDA FIXA REFERENCIADO DI FIF DA CIC", "Itaú Privilège Renda Fixa Referenciado DI"),
+    ("ICATU VANGUARDA CRÉDITO IMOBILIÁRIO FUNDO DE INVESTIMENTO IMOBILIÁRIO", "Icatu Vanguarda Crédito Imobiliário"),
     ("BRADESCO FI FINANCEIRO CIC EM AÇÕES", "Bradesco Ações"),
 ])
 def test_nome_curto(registro, curto):
