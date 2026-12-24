@@ -1,17 +1,16 @@
-"""Gera os arquivos JSON que o site publicado lê (frontend/public/dados).
+"""Gera os arquivos JSON dos ativos em destaque: python exportar.py PASTA
 
 Usa as próprias funções da API, então os números são os mesmos de /api. Com os arquivos
 prontos, o site publicado não precisa de servidor nem de banco no ar.
 """
 import json
 import shutil
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 from api import analise_ativo, listar, serie
 from indicadores import ATIVOS, PERIODOS
-
-DESTINO = Path(__file__).parent / "frontend" / "public" / "dados"
 
 
 def _gravar(caminho, dados):
@@ -20,7 +19,8 @@ def _gravar(caminho, dados):
     caminho.write_text(texto + "\n", encoding="utf-8")
 
 
-def exportar(destino=DESTINO, agora=None):
+def exportar(destino, agora=None):
+    destino = Path(destino)
     ativos = listar()
     if {a["ticker"] for a in ativos} != set(ATIVOS):
         raise RuntimeError("Faltam ativos no banco; os arquivos do site não foram trocados.")
@@ -41,5 +41,5 @@ def exportar(destino=DESTINO, agora=None):
 
 
 if __name__ == "__main__":
-    exportar()
-    print(f"Arquivos do site gerados em {DESTINO}")
+    exportar(sys.argv[1])
+    print(f"Arquivos gerados em {sys.argv[1]}")

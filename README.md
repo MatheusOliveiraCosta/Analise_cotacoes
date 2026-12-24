@@ -1,6 +1,8 @@
 # CoinView
 
-Criptomoedas e fundos imobiliários explicados para quem está começando. O painel mostra o preço, a tendência e o que os indicadores querem dizer, em linguagem simples.
+Mais de 27 mil ativos explicados para quem está começando: criptomoedas, memecoins, moedas do mundo todo e fundos de investimento. O painel mostra o preço, a tendência e o que os números querem dizer, em linguagem simples.
+
+**No ar:** https://coinview-brasil.vercel.app
 
 ![Painel no modo escuro](docs/painel.png)
 
@@ -11,39 +13,43 @@ Criptomoedas e fundos imobiliários explicados para quem está começando. O pai
   <img src="docs/celular-detalhe.png" width="260" alt="Detalhe de um fundo no celular, modo claro">
 </p>
 
-> Os preços são do último dia fechado, não em tempo real. O painel é informativo e **não é recomendação de investimento**.
+> Os preços vêm de fontes públicas e podem ter atraso ou erro. O painel é informativo e **não é recomendação de investimento**.
 
 ## O que ele acompanha
 
-| Criptomoedas | Fundos imobiliários |
-| --- | --- |
-| Bitcoin, Ethereum e Solana | MXRF11, HGLG11 e KNIP11 |
-
-Para trocar os ativos, edite `ATIVOS` em `indicadores.py`.
+| Mercado | Quantos | Atualização | Fonte |
+| --- | --- | --- | --- |
+| Criptomoedas e memecoins | cerca de 1.400 | ao vivo nas cerca de 330 negociadas na Binance; as outras, 4 vezes por dia | Binance e CoinGecko |
+| Moedas de países e metais | 160 | a cada minuto nas 43 principais; as outras, uma vez por dia | AwesomeAPI e Frankfurter |
+| Fundos da bolsa (FIIs, ETFs, Fiagros e infraestrutura) | cerca de 700 | a cada 5 minutos, com atraso de cerca de 30 | brapi e Yahoo Finance |
+| Fundos de investimento | cerca de 25 mil | uma vez por dia útil | CVM |
 
 ## Como funciona
 
 ```text
-Yahoo Finance ─▶ etl_pipeline.py ─▶ banco ─▶ api.py (FastAPI)
-                  indicadores e              │
-                  explicações                ▼
-                                       exportar.py ─▶ arquivos JSON ─▶ site (React)
+GitHub Actions ─▶ coleta/ (Python) ─▶ branch "dados" (JSON) ─┐
+                                                             ├─▶ site (React)
+Binance, AwesomeAPI e brapi ─── preços do dia, ao vivo ──────┘
 ```
 
-De segunda a sexta, às 19h30, o GitHub Actions busca as cotações, recalcula tudo e atualiza os arquivos que o site lê. Assim, o site publicado não precisa de servidor nem de banco no ar. Se a busca falhar, ele continua com os últimos dados.
+- **Sem servidor.** As listas prontas ficam na branch `dados`, sempre com um único commit, para o repositório não crescer. O navegador busca os preços ao vivo direto nas fontes.
+- **Se uma fonte cai, o resto continua.** Cada parte da coleta é independente e mantém os últimos dados bons.
+- **O arquivo dos fundos é grande** e só é baixado quando alguém abre essa aba ou faz uma busca.
+- **Destaques.** Seis ativos também passam por `etl_pipeline.py`, com banco, API própria (`api.py`) e explicação por IA opcional.
 
 ## Decisões que evitam números errados
 
-- **Período é de calendário, não de linhas.** A B3 tem cerca de 21 pregões por mês, mas cripto negocia todo dia. Contando linhas, "3 meses" de Bitcoin mostrariam só 63 dias.
-- **O dia em andamento fica de fora.** Cripto nunca fecha, então a última cotação costuma ser parcial e distorce a variação e o volume.
-- **Ou atualiza tudo, ou nada.** Se um ativo falhar, os dados anteriores continuam valendo.
-- **A IA é opcional.** Sem chave, ou se a resposta vier fora do formato, a explicação é montada por regras.
+- **Símbolo repetido não basta.** Existem várias moedas com a mesma sigla. Só fica ao vivo a que tem, na Binance, um preço parecido com o do CoinGecko.
+- **Período é de calendário, não de linhas.** A B3 tem cerca de 21 pregões por mês, mas cripto negocia todo dia.
+- **O dia em andamento fica de fora dos indicadores**, porque distorce a força e o volume.
+- **Cota que salta mais de 50% em uma semana** costuma ser desdobramento, e não ganho: o painel não mostra o retorno de 12 meses desses fundos.
+- **Maiores altas e quedas** só consideram ativos com negócio suficiente.
 
 ## Design
 
 - **Modo claro e escuro.** O site começa no modo do aparelho e lembra a sua escolha. As cores ficam em `frontend/src/index.css`.
 - **Busca, abas e ordenação.** A tecla `/` leva direto à busca.
-- **Forma com significado.** Símbolo redondo é criptomoeda; quadrado é fundo imobiliário.
+- **Forma com significado.** Símbolo redondo cheio é criptomoeda, só com contorno é moeda de país e quadrado é fundo.
 
 ## Tecnologias
 
@@ -67,7 +73,7 @@ npm install
 npm run dev                       # site em http://localhost:5173
 ```
 
-O site usa os arquivos prontos de `frontend/public/dados`. Para usar a sua API, crie `frontend/.env.local` com `VITE_API_URL=http://localhost:8000`.
+O site lê a branch `dados`; sem internet, usa a cópia de `frontend/public/dados`. Para gerar os dados no seu computador: `python -m coleta PASTA`. 
 
 **Opcional:** copie `.env.example` para `.env` se quiser usar MySQL ou as explicações por IA.
 
@@ -84,5 +90,5 @@ O site usa os arquivos prontos de `frontend/public/dados`. Para usar a sua API, 
 
 ```bash
 pip install -r requirements-dev.txt && python -m pytest
-cd frontend && npx playwright install chromium && npm run build && npm run test:e2e
+cd frontend && npx playwright install chromium && npm test && npm run build && npm run test:e2e
 ```

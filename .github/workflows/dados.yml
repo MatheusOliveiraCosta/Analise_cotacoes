@@ -1,0 +1,58 @@
+name: Atualizar dados
+
+# Os dados vão para a branch "dados", sempre com um único commit: o site lê de lá,
+# e o histórico da main não cresce a cada atualização.
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"    # 19h30 em Brasília, com a bolsa fechada: tudo
+    - cron: "15 5,11,17 * * *" # cripto e moedas, que mudam o dia inteiro
+  workflow_dispatch:
+  push:
+    paths: ["coleta/**", ".github/workflows/dados.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dados
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Trazer os dados atuais
+        run: |
+          mkdir saida
+          if git fetch --depth 1 origin dados; then git archive FETCH_HEAD | tar -x -C saida; fi
+      - name: Coletar
+        id: coletar
+        continue-on-error: true
+        run: python -m coleta saida ${{ github.event.schedule == '15 5,11,17 * * *' && 'cripto moedas' || '' }}
+      - name: Explicações dos destaques
+        id: destaques
+        if: github.event.schedule != '15 5,11,17 * * *'
+        continue-on-error: true
+        run: python etl_pipeline.py && python exportar.py saida/destaques
+      - name: Publicar na branch dados
+        run: |
+          cd saida
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
+          rm -rf .git && git init -q -b dados
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "dados: $(date -u +%FT%H:%MZ)"
+          du -sh --exclude=.git . && ls -la
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dados
+      - name: Avisar se algo falhou
+        if: steps.coletar.outcome == 'failure' || steps.destaques.outcome == 'failure'
+        run: echo "Uma das fontes falhou; os dados anteriores dela foram mantidos." && exit 1
