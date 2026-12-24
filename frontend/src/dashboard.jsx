@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { lerAnalise, lerAtivos, lerSerie } from "./dados.js";
 
-const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const INTERVALOS = { "1M": "30 dias", "3M": "3 meses", "6M": "6 meses" };
 
 const TONS = {
@@ -31,13 +31,8 @@ function moeda(v, m) {
 }
 const num = (v, d = 2) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pct = (v) => `${v > 0 ? "+" : ""}${num(v)}%`;
-const dataBR = (iso) => new Date(iso).toLocaleDateString("pt-BR");
-
-async function get(path) {
-  const r = await fetch(`${API}${path}`);
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
-}
+// "2026-12-23" sozinho seria lido como UTC e viraria o dia anterior no Brasil
+const dataBR = (iso) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("pt-BR");
 
 function Grafico({ serie, traco }) {
   if (!serie?.length) return <div className="h-full grid place-items-center text-outline">Sem dados para este período</div>;
@@ -50,7 +45,7 @@ function Grafico({ serie, traco }) {
   const linha = serie.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.close).toFixed(1)}`).join(" ");
   const bw = Math.max(1, (W / serie.length) * 0.6);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full" fill="none">
+    <svg role="img" aria-label="Gráfico do preço no período" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full" fill="none">
       <defs>
         <linearGradient id="grad" x1="0" x2="0" y1="0" y2="1">
           <stop offset="0%" stopColor={traco} stopOpacity="0.35" />
@@ -79,7 +74,7 @@ function CartaoAtivo({ titulo, a }) {
     <div className="bg-surface-container rounded-lg p-4 flex flex-col gap-1">
       <span className="text-data-label font-data-label text-outline uppercase">{titulo}</span>
       <span className="text-on-surface font-bold">{a.nome}</span>
-      <span className={`font-bold ${TONS[tom(a.var_pct)].texto}`}>{seta(a.var_pct)} {pct(a.var_pct)} hoje</span>
+      <span className={`font-bold ${TONS[tom(a.var_pct)].texto}`}>{seta(a.var_pct)} {pct(a.var_pct)} no dia</span>
     </div>
   );
 }
@@ -88,17 +83,17 @@ function Resumo({ ativos }) {
   const ord = [...ativos].sort((a, b) => b.var_pct - a.var_pct);
   const melhor = ord[0], pior = ord.at(-1);
   const subiram = ativos.filter((a) => a.var_pct > 0).length;
-  const caíram = ativos.filter((a) => a.var_pct < 0).length;
+  const cairam = ativos.filter((a) => a.var_pct < 0).length;
   const alta = ativos.filter((a) => a.sinal === "ALTA").length;
   const queda = ativos.filter((a) => a.sinal === "QUEDA").length;
   const [clima, t] = climaDoMercado(alta, queda);
   return (
     <section className="bg-surface-container-low rounded-xl p-6 flex flex-col gap-4 shadow-md">
       <div className="flex flex-col gap-1">
-        <span className="text-data-label font-data-label text-outline uppercase">Como está o mercado hoje</span>
+        <span className="text-data-label font-data-label text-outline uppercase">Como o mercado fechou</span>
         <h1 className={`font-headline-lg text-headline-lg ${TONS[t].texto}`}>{clima}</h1>
         <p className="text-on-surface-variant">
-          Dos {ativos.length} ativos acompanhados, <strong className="text-secondary">{subiram} subiram</strong> e <strong className="text-error">{caíram} caíram</strong> no último dia.
+          Dos {ativos.length} ativos acompanhados, <strong className="text-secondary">{subiram} subiram</strong> e <strong className="text-error">{cairam} caíram</strong> no último dia.
           {" "}{alta} estão em tendência de alta e {queda} em tendência de queda nas últimas semanas.
         </p>
       </div>
@@ -120,7 +115,7 @@ function Tabela({ titulo, icone, explicacao, itens, sel, onSel }) {
     <div className="bg-surface-container-low rounded-xl p-5 shadow-md flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary text-[20px]">{icone}</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-primary text-[20px]">{icone}</span>
           <span className="font-headline-md text-headline-md text-on-surface">{titulo}</span>
         </div>
         <span className="text-on-surface-variant text-data-table font-data-table">{explicacao}</span>
@@ -131,7 +126,7 @@ function Tabela({ titulo, icone, explicacao, itens, sel, onSel }) {
             <tr className="text-outline text-data-label font-data-label uppercase bg-surface-container-highest/40">
               <th className="py-2.5 px-3">Ativo</th>
               <th className="py-2.5 px-3 text-right">Preço</th>
-              <th className="py-2.5 px-3 text-right">Hoje</th>
+              <th className="py-2.5 px-3 text-right">No dia</th>
               <th className="py-2.5 px-3 text-center">Rumo</th>
             </tr>
           </thead>
@@ -142,10 +137,10 @@ function Tabela({ titulo, icone, explicacao, itens, sel, onSel }) {
                 <tr key={a.ticker} onClick={() => onSel(a.ticker)}
                   className={`cursor-pointer transition-colors ${a.ticker === sel ? "bg-surface-container-high" : "hover:bg-surface-container-high/60"}`}>
                   <td className="py-3 px-3">
-                    <div className="flex flex-col">
+                    <button type="button" aria-pressed={a.ticker === sel} className="flex flex-col text-left">
                       <span className={`font-bold ${a.ticker === sel ? "text-primary" : "text-on-surface"}`}>{a.nome}</span>
                       <span className="text-data-label text-outline">{a.ticker}</span>
-                    </div>
+                    </button>
                   </td>
                   <td className="py-3 px-3 text-right font-bold text-on-surface">{moeda(a.preco, a.moeda)}</td>
                   <td className="py-3 px-3 text-right">
@@ -191,8 +186,8 @@ function PainelIA({ ia, erro }) {
   return (
     <div className="bg-surface-container rounded-lg p-5 flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <span className="material-symbols-outlined text-primary text-[20px]">psychology</span>
-        <span className="text-data-label font-data-label font-bold tracking-wider text-primary uppercase">Em palavras simples (gerado por IA)</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-primary text-[20px]">psychology</span>
+        <span className="text-data-label font-data-label font-bold tracking-wider text-primary uppercase">Em palavras simples{ia?.fonte === "ia" ? " (gerado por IA)" : ""}</span>
       </div>
       <ConteudoIA ia={ia} erro={erro} />
     </div>
@@ -256,15 +251,15 @@ function Detalhe({ a }) {
 
   useEffect(() => {
     let vivo = true;
-    get(`/api/ativos/${a.ticker}/serie?intervalo=${intervalo}`)
-      .then((d) => vivo && setResSerie({ chave, dados: d.serie }))
+    lerSerie(a.ticker, intervalo)
+      .then((dados) => vivo && setResSerie({ chave, dados }))
       .catch(() => vivo && setResSerie({ chave, dados: [] }));
     return () => { vivo = false; };
   }, [a.ticker, intervalo, chave]);
 
   useEffect(() => {
     let vivo = true;
-    get(`/api/ativos/${a.ticker}/analise`).then((d) => vivo && setIa(d)).catch((e) => vivo && setErroIa(e.message));
+    lerAnalise(a.ticker).then((d) => vivo && setIa(d)).catch((e) => vivo && setErroIa(e.message));
     return () => { vivo = false; };
   }, [a.ticker]);
 
@@ -282,8 +277,9 @@ function Detalhe({ a }) {
         </div>
         <div className="flex flex-col items-end gap-1">
           <span className="text-[28px] font-bold text-on-surface">{m(a.preco)}</span>
+          {a.data && <span className="text-data-label font-data-label text-outline">Fechamento de {dataBR(a.data)}</span>}
           <span className={`px-2 py-0.5 rounded font-bold ${t.forte}`}>
-            {seta(a.var_pct)} {pct(a.var_pct)} hoje ({a.var_abs > 0 ? "+" : ""}{m(a.var_abs)})
+            {seta(a.var_pct)} {pct(a.var_pct)} no dia ({a.var_abs > 0 ? "+" : ""}{m(a.var_abs)})
           </span>
         </div>
       </div>
@@ -293,7 +289,7 @@ function Detalhe({ a }) {
           <span className="text-on-surface font-bold">Como o preço andou</span>
           <div className="flex items-center gap-1 bg-surface-container-high p-1 rounded">
             {Object.entries(INTERVALOS).map(([k, rotulo]) => (
-              <button key={k} onClick={() => setIntervalo(k)}
+              <button key={k} type="button" aria-pressed={k === intervalo} onClick={() => setIntervalo(k)}
                 className={`px-2.5 py-1 rounded text-data-label font-data-label transition-colors ${k === intervalo ? "bg-primary text-on-primary font-bold" : "text-on-surface-variant hover:text-on-surface"}`}>
                 {rotulo}
               </button>
@@ -329,23 +325,18 @@ export default function Dashboard() {
   const [erro, setErro] = useState(null);
   const [atualizado, setAtualizado] = useState(null);
 
+  // Os preços são de fechamento diário: basta carregar uma vez.
   useEffect(() => {
     let vivo = true;
-    const carregar = async () => {
-      try {
-        const d = await get("/api/ativos");
+    lerAtivos()
+      .then((d) => {
         if (!vivo) return;
-        setAtivos(d);
-        setAtualizado(new Date());
-        setErro(null);
-        setSel((s) => s ?? d[0]?.ticker);
-      } catch (e) {
-        if (vivo) setErro(e.message);
-      }
-    };
-    void carregar();
-    const id = setInterval(carregar, 60000);
-    return () => { vivo = false; clearInterval(id); };
+        setAtivos(d.ativos);
+        setAtualizado(d.atualizado_em);
+        setSel(d.ativos[0]?.ticker ?? null);
+      })
+      .catch((e) => vivo && setErro(e.message));
+    return () => { vivo = false; };
   }, []);
 
   const atual = ativos.find((a) => a.ticker === sel);
@@ -355,17 +346,16 @@ export default function Dashboard() {
       <header className="sticky top-0 z-50 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-outline-variant/30">
         <div className="h-14 px-margin-mobile md:px-margin-desktop flex items-center justify-between">
           <span className="text-data-label font-data-label font-bold tracking-widest text-primary uppercase">Painel de Mercado</span>
-          <div className="flex items-center gap-3 text-data-label font-data-label">
-            <span className="hidden sm:inline text-outline">Consultado às {atualizado ? atualizado.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "—"}</span>
-            <span className={erro ? "text-error" : "text-secondary"}>● {erro ? "Sem conexão" : "Conectado"}</span>
-          </div>
+          {atualizado && (
+            <span className="text-data-label font-data-label text-outline">Atualizado em {dataBR(atualizado)}</span>
+          )}
         </div>
       </header>
 
       <main className="px-margin-mobile md:px-margin-desktop py-6 flex flex-col gap-6 max-w-container-max mx-auto">
         {erro && (
           <div className="bg-error-container text-on-error-container rounded-lg px-5 py-3">
-            Não foi possível carregar os dados ({erro}). Confira se a API está rodando em {API}.
+            Não foi possível carregar os dados ({erro}). Tente recarregar a página.
           </div>
         )}
         {!ativos.length && !erro && <p className="text-outline animate-pulse">Carregando...</p>}
@@ -385,7 +375,7 @@ export default function Dashboard() {
           </>
         )}
         <footer className="text-outline text-data-label font-data-label border-t border-outline-variant/30 pt-4">
-          Os preços são do último fechamento diário, não em tempo real. As explicações são geradas por IA a partir dos números e podem conter imprecisões.
+          Os preços são do último dia fechado, não em tempo real. Fonte: Yahoo Finance. As explicações geradas por IA partem desses números e podem conter imprecisões.
           Este painel é apenas informativo e não é recomendação de investimento.
         </footer>
       </main>

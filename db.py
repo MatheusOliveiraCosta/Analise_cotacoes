@@ -1,14 +1,15 @@
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import pandas as pd
-from sqlalchemy import create_engine, String, Float, Integer, BigInteger, Text, DateTime, JSON
+from sqlalchemy import create_engine, String, Float, BigInteger, Text, DateTime, JSON
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.environ.get("DATABASE_URL")
-engine =  create_engine(DATABASE_URL)
+# MySQL em DATABASE_URL; sem a variável, usa um arquivo SQLite, para rodar sem instalar nada.
+DATABASE_URL = os.environ.get("DATABASE_URL") or "sqlite:///cotacoes.db"
+engine = create_engine(DATABASE_URL)
 SessionLocal = sessionmaker(bind=engine)
 
 class Base(DeclarativeBase):
@@ -29,7 +30,7 @@ class Cotacao(Base):
 class Analise(Base):
     __tablename__ = "analises"
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    criado_em: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     resumo: Mapped[str] = mapped_column(Text)
     variacoes: Mapped[dict] = mapped_column(JSON)
     detalhes: Mapped[dict | None] = mapped_column(JSON, nullable=True)

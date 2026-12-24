@@ -4,9 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy import select
 from db import SessionLocal, Analise, Cotacao, engine
-from indicadores import calcular
+from indicadores import PERIODOS, calcular, recortar_periodo
 
-app = FastAPI()
+app = FastAPI(title="Painel de Mercado", description="Cotações, indicadores e explicações em linguagem simples.")
 
 app.add_middleware(
     CORSMiddleware,
@@ -14,8 +14,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-DIAS = {"1M": 21, "3M": 63, "6M": 126}
 
 def carregar_cotacoes():
     df = pd.read_sql(select(Cotacao).order_by(Cotacao.data_pregao), engine)
@@ -26,7 +24,8 @@ def carregar_cotacoes():
 def ultima_analise():
     with SessionLocal() as session:
         return session.query(Analise).order_by(Analise.criado_em.desc()).first()
-    
+
+
 class AnaliseResponse(BaseModel):
     resumo: str
     variacoes: dict[str, float]
@@ -48,18 +47,18 @@ def listar():
 
 @app.get("/api/ativos/{ticker}/serie")
 def serie(ticker: str, intervalo: str = "1M"):
-    if intervalo not in DIAS:
+    if intervalo not in PERIODOS:
         raise HTTPException(400, "intervalo deve ser 1M, 3M ou 6M")
     df = carregar_cotacoes()
-    g = df[df["ativo"] == ticker].tail(DIAS[intervalo])
+    g = df[df["ativo"] == ticker]
     if g.empty:
-        raise HTTPException (404, f"Sem dados para {ticker}")
+        raise HTTPException(404, f"Sem dados para {ticker}")
+    g = recortar_periodo(g, intervalo)
     return {
         "intervalo": intervalo,
         "serie": [
             {"t": r.data.isoformat(), "close": float(r.preco_fechamento), "volume": float(r.volume)}
             for r in g.itertuples()
-        
         ],
     }
 
