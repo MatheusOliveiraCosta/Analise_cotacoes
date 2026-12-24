@@ -1,4 +1,5 @@
 import { corDe, moeda, pct } from "./formato.js";
+import { alternarFavorito, useFavoritos } from "./favoritos.js";
 import { usePreco } from "./vivo.js";
 
 const DESENHOS = {
@@ -6,10 +7,12 @@ const DESENHOS = {
   lua: "M20 14.500A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.500Z",
   sol: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.400M17.6 17.6 19 19M5 19l1.4-1.400M17.6 6.4 19 5",
   fechar: "M6 6l12 12M18 6 6 18",
+  estrela: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.900L3.5 9.700l5.9-.8Z",
+  link: "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.700l-1.3 1.300M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.700l1.3-1.3",
 };
-export function Icone({ nome, className = "w-5 h-5" }) {
+export function Icone({ nome, cheio, className = "w-5 h-5" }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className={`flex-none ${className}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={`flex-none ${className}`} fill={cheio ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d={DESENHOS[nome]} />
     </svg>
   );
@@ -36,6 +39,17 @@ export function Simbolo({ a, grande }) {
 
 export function Variacao({ v, className = "" }) {
   return <span className={`font-numero font-medium whitespace-nowrap ${corDe(v)} ${className}`}>{pct(v)}</span>;
+}
+
+export function Estrela({ a, className = "" }) {
+  const marcado = useFavoritos().includes(a.id);
+  return (
+    <button type="button" aria-pressed={marcado} aria-label={`Favoritar ${a.nome}`} title={marcado ? "Tirar dos favoritos" : "Favoritar"}
+      onClick={(e) => { e.stopPropagation(); alternarFavorito(a.id); }}
+      className={`grid place-items-center flex-none rounded-lg ${marcado ? "text-destaque" : "text-texto-3 hover:text-texto"} ${className}`}>
+      <Icone nome="estrela" cheio={marcado} />
+    </button>
+  );
 }
 
 /** Preço e variação que se atualizam sozinhos. */

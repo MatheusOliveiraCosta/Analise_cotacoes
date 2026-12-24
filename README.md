@@ -55,6 +55,8 @@ Binance, AwesomeAPI e brapi ─── preços do dia, ao vivo ──────
 ## Design
 
 - **Modo claro e escuro.** O site começa no modo do aparelho e lembra a sua escolha. As cores ficam em `frontend/src/index.css`.
+- **Favoritos sem cadastro.** A estrela guarda o ativo no navegador, e quem tem favoritos começa por eles.
+- **Cada ativo tem um link**, como `#/cripto/bitcoin`, `#/moeda/usd` ou `#/bolsa/mxrf11`.
 - **Busca, abas e ordenação.** A tecla `/` leva direto à busca.
 - **Forma com significado.** Símbolo redondo cheio é criptomoeda, só com contorno é moeda de país e quadrado é fundo.
 

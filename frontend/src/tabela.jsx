@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { curto } from "./formato.js";
 import { MiniGrafico } from "./grafico.jsx";
-import { DiaVivo, PrecoVivo, Simbolo, Variacao } from "./pecas.jsx";
+import { DiaVivo, Estrela, PrecoVivo, Simbolo, Variacao } from "./pecas.jsx";
 import { agora } from "./vivo.js";
 
 const POR_VEZ = 50;
@@ -38,7 +38,8 @@ function Linha({ a, escolhido, onSel, ver }) {
   return (
     <tr onClick={() => onSel(a)}
       className={`cursor-pointer border-b border-linha ${escolhido ? "bg-realce shadow-[inset_3px_0_0_rgb(var(--destaque))]" : "hover:bg-campo/60"}`}>
-      <td className={`${CELULA} sm:pl-4`}>
+      <td className="hidden sm:table-cell w-10 pl-2"><Estrela a={a} className="w-9 h-9" /></td>
+      <td className={CELULA}>
         <button type="button" aria-pressed={escolhido} className="flex items-center gap-3 text-left">
           <span className="max-[359px]:hidden"><Simbolo a={a} /></span>
           <span className="flex flex-col min-w-0">
@@ -47,8 +48,8 @@ function Linha({ a, escolhido, onSel, ver }) {
           </span>
         </button>
       </td>
-      <td className={`${CELULA} text-right font-semibold text-[15px] tabular-nums whitespace-nowrap`}><PrecoVivo a={a} /></td>
-      <td className={`${CELULA} text-right`}><DiaVivo a={a} /></td>
+      <td className={`${CELULA} text-right font-semibold text-[15px] max-[359px]:text-[13px] tabular-nums whitespace-nowrap`}><PrecoVivo a={a} /></td>
+      <td className={`${CELULA} text-right max-[359px]:text-xs`}><DiaVivo a={a} /></td>
       <td className={`${CELULA} text-right hidden sm:table-cell`}><Variacao v={a.mes} /></td>
       {ver.ano && <td className={`${CELULA} text-right hidden sm:table-cell`}><Variacao v={a.ano} /></td>}
       {ver.grafico && <td className={`${CELULA} pl-6 hidden md:table-cell`}><MiniGrafico valores={a.mini} /></td>}
@@ -79,6 +80,7 @@ export function Tabela({ itens, sel, onSel, grafico, tamanho, fundos }) {
       <table className="w-full text-left text-sm">
         <thead className="text-texto-3 border-b border-linha">
           <tr>
+            <th scope="col" className="hidden sm:table-cell"><span className="sr-only">Favorito</span></th>
             <Titulo chave="nome" {...t}>Nome</Titulo>
             <th scope="col" className="py-3 px-1.5 sm:px-2 font-medium text-right">{fundos ? "Cota" : "Preço"}</th>
             <Titulo chave="dia" {...t} className="text-right">No dia</Titulo>

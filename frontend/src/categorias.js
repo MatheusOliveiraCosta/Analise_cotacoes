@@ -5,6 +5,7 @@ const DESTAQUES = ["c:bitcoin", "c:ethereum", "c:solana", "c:dogecoin", "c:pepe"
   "b:MXRF11", "b:HGLG11", "b:KNIP11", "b:BOVA11", "b:IVVB11"];
 
 export const ABAS = {
+  FAVORITOS: { nome: "Favoritos", texto: "Os ativos que você marcou com a estrela. Ficam salvos só neste navegador." },
   DESTAQUES: {
     nome: "Destaques", texto: "Um pouco de cada mercado. Escolha um ativo para ver o histórico e a explicação.",
     filtro: (a) => DESTAQUES.includes(a.id), ordem: (a, b) => DESTAQUES.indexOf(a.id) - DESTAQUES.indexOf(b.id),

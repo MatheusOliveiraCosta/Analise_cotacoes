@@ -13,7 +13,7 @@ const FUNDOS = {
 const dia = (n) => Date.UTC(2026, 11, 24) - n * 864e5;
 const VELAS = Array.from({ length: 200 }, (_, i) => [dia(199 - i), "1", "1", "1", String(100 + (i % 9)), "5", dia(199 - i), "500"]);
 
-async function preparar(page, { listas = 200 } = {}) {
+async function preparar(page, { listas = 200, caminho = "/" } = {}) {
   await page.route(/^https:\/\//, (r) => {
     const url = r.request().url();
     const json = (dados) => r.fulfill({ json: dados, headers: { "access-control-allow-origin": "*" } });
@@ -25,7 +25,7 @@ async function preparar(page, { listas = 200 } = {}) {
   if (listas !== 200) await page.route("**/dados/{cripto,moedas,b3}.json", (r) => r.fulfill({ status: listas }));
   let enviar;
   await page.routeWebSocket(/binance/, (ws) => { enviar = (x) => ws.send(JSON.stringify([x])); });
-  await page.goto("/");
+  await page.goto(caminho);
   return { preco: (x) => enviar(x) };
 }
 const linhas = (page) => page.locator("tbody tr");
@@ -74,7 +74,7 @@ test("fundos de investimento: lista, classe e histórico", async ({ page }) => {
   await expect(linhas(page)).toHaveCount(2);
   await page.getByRole("button", { name: "Renda fixa", exact: true }).click();
   await expect(linhas(page)).toHaveCount(1);
-  await linhas(page).getByRole("button").click();
+  await linhas(page).getByRole("button", { name: /Alfa/ }).last().click();
   await expect(page.getByText(/^Nos últimos 12 meses, a cota/)).toContainText("subiu 52,00%");
   await expect(page.getByText("Cota de 22/12/2026, publicada pela CVM")).toBeVisible();
 });
@@ -98,7 +98,7 @@ test("a busca acha qualquer ativo, com ou sem acento, e fundos pelo CNPJ", async
 test("ordena do maior para o menor", async ({ page }) => {
   await preparar(page);
   await page.getByRole("columnheader", { name: "No dia" }).getByRole("button").click();
-  const v = (await page.locator("tbody tr td:nth-child(3)").allInnerTexts()).map((x) => parseFloat(x.replace(",", ".")));
+  const v = (await page.locator("tbody tr td:nth-child(4)").allInnerTexts()).map((x) => parseFloat(x.replace(",", ".")));
   expect(v).toEqual([...v].sort((a, b) => b - a));
 });
 
@@ -118,9 +118,54 @@ test("se os dados não carregarem, avisa em vez de ficar em branco", async ({ pa
   await expect(page.getByText("Não foi possível carregar os dados")).toBeVisible();
 });
 
+test("favoritos ficam salvos e viram a primeira tela de quem volta", async ({ page }) => {
+  await preparar(page);
+  await linhas(page).filter({ hasText: "Maxi Renda" }).getByRole("button", { name: "Maxi Renda FII MXRF11" }).click();
+  const estrela = page.getByRole("article").getByRole("button", { name: "Favoritar Maxi Renda FII" });
+  await estrela.click();
+  await expect(estrela).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/");
+  await expect(linhas(page)).toHaveCount(1);
+  await expect(linhas(page)).toContainText("MXRF11");
+  await linhas(page).getByRole("button", { name: /MXRF11/ }).click();
+  await page.getByRole("article").getByRole("button", { name: "Favoritar Maxi Renda FII" }).click();
+  await expect(page.getByText("Você ainda não tem favoritos.")).toBeVisible();
+});
+
+test("cada ativo abre pelo próprio link, inclusive fundos", async ({ page }) => {
+  await preparar(page, { caminho: "/#/bolsa/mxrf11" });
+  await expect(page.getByRole("article").getByRole("heading", { level: 2 })).toHaveText("Maxi Renda FII");
+  await expect(page.getByRole("article").getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(page).toHaveTitle("Maxi Renda FII | CoinView");
+  await page.goto("/#/fundo/11111111000191");
+  await expect(page.getByRole("article").getByRole("heading", { level: 2 })).toHaveText("Alfa Renda Fixa");
+});
+
+test("copiar link leva para o ativo escolhido", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await preparar(page);
+  await linhas(page).filter({ hasText: "Dogecoin" }).getByRole("button", { name: /DOGE/ }).click();
+  expect(page.url()).toMatch(/#\/cripto\/dogecoin$/);
+  await page.getByRole("button", { name: "Copiar link de Dogecoin" }).click();
+  await expect(page.getByText("Link copiado")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/#\/cripto\/dogecoin$/);
+});
+
 test("a cópia que vai junto com o site está completa", () => {
   const ler = (n) => JSON.parse(readFileSync(new URL(`../public/dados/${n}.json`, import.meta.url)));
   expect(ler("cripto").length).toBeGreaterThan(800);
   expect(ler("moedas").length).toBeGreaterThan(100);
   expect(ler("b3").length).toBeGreaterThan(400);
+});
+
+test("nenhuma largura comum faz a página rolar para o lado", async ({ page }) => {
+  await preparar(page);
+  await expect(linhas(page)).toHaveCount(14);
+  for (const pagina of ["mercados", "planejar"]) {
+    await page.evaluate((p) => { location.hash = p; }, pagina);
+    for (const largura of [320, 360, 390, 640, 768, 820, 1024, 1280, 1920]) {
+      await page.setViewportSize({ width: largura, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${pagina} em ${largura}px`).toBeLessThanOrEqual(0);
+    }
+  }
 });
