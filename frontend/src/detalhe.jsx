@@ -141,10 +141,10 @@ export function Detalhe({ a, dolar, quandoFoi }) {
       {a.moeda === "USD" && dolar && <p className="mt-2 text-texto-2">Cerca de {moeda(atual.preco * usd.preco, "BRL")}</p>}
       <p className="mt-2 text-texto-3">{deQuando(a, estado, quandoFoi)}</p>
 
-      <div className="mt-6 flex flex-wrap gap-x-5 border-b border-linha" role="group" aria-label="Período do gráfico">
+      <div className="mt-6 flex justify-between sm:justify-start gap-x-3 sm:gap-x-5 border-b border-linha" role="group" aria-label="Período do gráfico">
         {periodosDe(a).map((k) => (
           <button key={k} type="button" aria-pressed={k === periodo} onClick={() => setPeriodo(k)}
-            className={`py-2.5 -mb-px border-b-2 font-medium ${k === periodo ? "border-destaque text-texto" : "border-transparent text-texto-3 hover:text-texto"}`}>
+            className={`py-2.5 -mb-px border-b-2 font-medium whitespace-nowrap ${k === periodo ? "border-destaque text-texto" : "border-transparent text-texto-3 hover:text-texto"}`}>
             {PERIODOS[k].rotulo}
           </button>
         ))}

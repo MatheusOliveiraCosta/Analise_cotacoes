@@ -11,18 +11,28 @@ TIPOS = {"fii": "FII", "etf": "ETF", "fi-agro": "OUTRO", "fi-infra": "OUTRO", "f
 LOTE = 60
 
 
+def _baixar_lote(lote, paralelo):
+    df = yf.download([f"{t}.SA" for t in lote], period="7mo", group_by="ticker", auto_adjust=True,
+                     threads=paralelo, progress=False)
+    if df is None or df.empty:
+        return {}
+    achados = {}
+    for t in lote:
+        if f"{t}.SA" in df.columns.get_level_values(0):
+            d = df[f"{t}.SA"][["Close", "Volume"]].dropna(subset=["Close"])
+            if len(d) > 5:
+                achados[t] = d
+    return achados
+
+
 def historicos(tickers):
     """Fechamentos diários de 6 meses, do Yahoo Finance: {ticker: DataFrame[Close, Volume]}."""
     saida = {}
     for i in range(0, len(tickers), LOTE):
-        lote = tickers[i:i + LOTE]
-        df = yf.download([f"{t}.SA" for t in lote], period="7mo", group_by="ticker", auto_adjust=True,
-                         threads=True, progress=False)
-        for t in lote:
-            if f"{t}.SA" in df.columns.get_level_values(0):
-                d = df[f"{t}.SA"][["Close", "Volume"]].dropna(subset=["Close"])
-                if len(d) > 5:
-                    saida[t] = d
+        saida |= _baixar_lote(tickers[i:i + LOTE], paralelo=True)
+    # Em paralelo, um ou outro falha por disputa no cache do yfinance: repete esses, um por vez.
+    if faltam := [t for t in tickers if t not in saida]:
+        saida |= _baixar_lote(faltam, paralelo=False)
     return saida
 
 

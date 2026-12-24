@@ -80,3 +80,15 @@ def test_fundo_cvm_calcula_retornos_e_desconfia_de_saltos():
 def test_fundo_com_subclasses_usa_a_maior():
     df = pd.concat([_informe("3" * 14, "A", [1.0] * 5, pl=10), _informe("3" * 14, "B", [2.0] * 5, pl=99)])
     assert set(fundos.uma_linha_por_fundo(df)["cota"]) == {2.0}
+
+
+def test_repete_so_os_que_falharam(monkeypatch):
+    chamadas = []
+
+    def falso(lote, paralelo):
+        chamadas.append((list(lote), paralelo))
+        return {t: "ok" for t in lote if t != "MXRF11" or not paralelo}
+
+    monkeypatch.setattr(b3, "_baixar_lote", falso)
+    assert set(b3.historicos(["BOVA11", "MXRF11"])) == {"BOVA11", "MXRF11"}
+    assert chamadas[-1] == (["MXRF11"], False)

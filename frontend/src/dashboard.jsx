@@ -181,7 +181,7 @@ export default function Dashboard() {
           </>
         )}
         <footer className="border-t border-linha pt-5 text-xs leading-relaxed text-texto-3">
-          Fontes: Binance e <a className="underline" href="https://www.coingecko.com">CoinGecko</a> (criptomoedas), AwesomeAPI (moedas), brapi e Yahoo Finance (bolsa) e{" "}
+          Fontes: Binance e <a className="underline" href="https://www.coingecko.com">CoinGecko</a> (criptomoedas), AwesomeAPI e Frankfurter (moedas), brapi e Yahoo Finance (bolsa) e{" "}
           <a className="underline" href="https://dados.cvm.gov.br">CVM</a> (fundos de investimento). Os valores podem ter atraso ou erro.
           Este painel é informativo e não é recomendação de investimento.
         </footer>
