@@ -47,7 +47,7 @@ def test_cripto_so_fica_ao_vivo_se_o_preco_confere():
 def test_moeda_vira_preco_em_reais():
     taxas = [{"date": d, "base": "BRL", "quote": q, "rate": r} for d, q, r in [
         ("2026-12-22", "USD", 0.2), ("2026-12-23", "USD", 0.16), ("2026-12-23", "BTC", 0.000002), ("2026-11-01", "VES", 9)]]
-    itens = moedas.montar(taxas, {"USD": "fiat", "BTC": "crypto", "VES": "fiat"}, date(2026, 12, 24))
+    itens = moedas.montar(taxas, {"USD": "currency", "BTC": "crypto", "VES": "currency"}, date(2026, 12, 24))
     assert [(i["i"], i["n"], i["p"], i["d"]) for i in itens] == [("USD", "Dólar americano", 6.25, 25.0)]
 
 

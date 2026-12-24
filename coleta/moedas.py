@@ -25,7 +25,7 @@ def montar(taxas, tipos, hoje):
     limite = (hoje - timedelta(days=7)).isoformat()
     itens = []
     for cod, dias in series.items():
-        nome = METAIS.get(cod) or (nomes.get(cod) if tipos.get(cod) == "fiat" else None)
+        nome = METAIS.get(cod) or (nomes.get(cod) if tipos.get(cod) == "currency" else None)
         datas = sorted(dias)
         if not nome or cod == "BRL" or datas[-1] < limite:  # sem nome ou parada no tempo
             continue
