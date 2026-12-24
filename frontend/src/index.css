@@ -2,7 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Cores em RGB para o Tailwind aceitar transparência (ex.: bg-destaque/10).
+   Escuro: paletas "Base" e "Primary" do Figma. Claro: telas brancas do Figma. */
+:root {
+  color-scheme: light;
+  --fundo: 248 250 252;
+  --painel: 255 255 255;
+  --campo: 241 245 249;
+  --realce: 240 253 250;
+  --linha: 226 232 240;
+  --texto: 15 23 43;
+  --texto-2: 69 85 108;
+  --texto-3: 90 107 133;
+  --destaque: 0 95 90;
+  --sobre-destaque: 255 255 255;
+  --alta: 0 120 111;
+  --queda: 193 0 7;
+  --marca: 233 236 245;
+}
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --fundo: 26 34 53;
+  --painel: 26 34 53;
+  --campo: 40 54 82;
+  --realce: 40 54 82;
+  --linha: 48 65 100;
+  --texto: 246 246 246;
+  --texto-2: 205 215 234;
+  --texto-3: 161 181 216;
+  --destaque: 255 192 92;
+  --sobre-destaque: 26 34 53;
+  --alta: 34 201 146;
+  --queda: 251 113 133;
+  --marca: 255 255 255;
+}
+
 body {
   margin: 0;
-  background: #0b1326;
+  @apply bg-fundo text-texto font-sans antialiased;
+}
+:focus-visible {
+  outline: 2px solid rgb(var(--destaque));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
