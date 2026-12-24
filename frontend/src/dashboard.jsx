@@ -21,13 +21,12 @@ function seta(v) {
 const SINAIS = {
   ALTA: { tom: "up", texto: "Tendência de alta", curto: "Subindo" },
   QUEDA: { tom: "down", texto: "Tendência de queda", curto: "Caindo" },
-  NEUTRO: { tom: "flat", texto: "Sem tendência clara", curto: "Estável" },
+  NEUTRO: { tom: "flat", texto: "Sem tendência clara", curto: "Indefinido" },
 };
 
 function moeda(v, m) {
   if (v == null) return "—";
-  const locale = m === "BRL" ? "pt-BR" : "en-US";
-  return new Intl.NumberFormat(locale, { style: "currency", currency: m }).format(v);
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: m }).format(v);
 }
 const num = (v, d = 2) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const pct = (v) => `${v > 0 ? "+" : ""}${num(v)}%`;
@@ -63,9 +62,10 @@ function Grafico({ serie, traco }) {
   );
 }
 
-function climaDoMercado(alta, queda) {
-  if (alta > queda) return ["Mercado otimista", "up"];
-  if (queda > alta) return ["Mercado cauteloso", "down"];
+// Só afirma um lado quando a maioria dos ativos aponta para ele.
+function climaDoMercado(alta, queda, total) {
+  if (alta > total / 2) return ["Mercado otimista", "up"];
+  if (queda > total / 2) return ["Mercado cauteloso", "down"];
   return ["Mercado misto", "flat"];
 }
 
@@ -86,7 +86,7 @@ function Resumo({ ativos }) {
   const cairam = ativos.filter((a) => a.var_pct < 0).length;
   const alta = ativos.filter((a) => a.sinal === "ALTA").length;
   const queda = ativos.filter((a) => a.sinal === "QUEDA").length;
-  const [clima, t] = climaDoMercado(alta, queda);
+  const [clima, t] = climaDoMercado(alta, queda, ativos.length);
   return (
     <section className="bg-surface-container-low rounded-xl p-6 flex flex-col gap-4 shadow-md">
       <div className="flex flex-col gap-1">
@@ -110,12 +110,26 @@ function Resumo({ ativos }) {
   );
 }
 
+const ICONES = {
+  moeda: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M10 8v8M10 8h3a2 2 0 0 1 0 4h-3h3.5a2 2 0 0 1 0 4H10",
+  predio: "M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3",
+  ideia: "M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0c-.5.5-.5 1-.5 1.500h-6c0-.5 0-1-.5-1.500Z",
+};
+
+function Icone({ nome }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="w-5 h-5 flex-none text-primary" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={ICONES[nome]} />
+    </svg>
+  );
+}
+
 function Tabela({ titulo, icone, explicacao, itens, sel, onSel }) {
   return (
     <div className="bg-surface-container-low rounded-xl p-5 shadow-md flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="material-symbols-outlined text-primary text-[20px]">{icone}</span>
+          <Icone nome={icone} />
           <span className="font-headline-md text-headline-md text-on-surface">{titulo}</span>
         </div>
         <span className="text-on-surface-variant text-data-table font-data-table">{explicacao}</span>
@@ -186,7 +200,7 @@ function PainelIA({ ia, erro }) {
   return (
     <div className="bg-surface-container rounded-lg p-5 flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="material-symbols-outlined text-primary text-[20px]">psychology</span>
+        <Icone nome="ideia" />
         <span className="text-data-label font-data-label font-bold tracking-wider text-primary uppercase">Em palavras simples{ia?.fonte === "ia" ? " (gerado por IA)" : ""}</span>
       </div>
       <ConteudoIA ia={ia} erro={erro} />
@@ -365,9 +379,9 @@ export default function Dashboard() {
             <p className="text-on-surface-variant">Clique em um ativo para ver o histórico e a explicação.</p>
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
               <div className="xl:col-span-5 flex flex-col gap-6">
-                <Tabela titulo="Criptomoedas" icone="currency_bitcoin" explicacao="Moedas digitais, como o Bitcoin. Preços em dólar e oscilam bastante, inclusive nos fins de semana."
+                <Tabela titulo="Criptomoedas" icone="moeda" explicacao="Moedas digitais, como o Bitcoin. Preços em dólar e oscilam bastante, inclusive nos fins de semana."
                   itens={ativos.filter((a) => a.classe === "CRYPTO")} sel={sel} onSel={setSel} />
-                <Tabela titulo="Fundos imobiliários (FIIs)" icone="apartment" explicacao="Fundos que investem em imóveis ou títulos do setor e costumam pagar renda todo mês. Preços em reais."
+                <Tabela titulo="Fundos imobiliários (FIIs)" icone="predio" explicacao="Fundos que investem em imóveis ou títulos do setor e costumam pagar renda todo mês. Preços em reais."
                   itens={ativos.filter((a) => a.classe === "FII")} sel={sel} onSel={setSel} />
               </div>
               <div className="xl:col-span-7">{atual && <Detalhe key={atual.ticker} a={atual} />}</div>
