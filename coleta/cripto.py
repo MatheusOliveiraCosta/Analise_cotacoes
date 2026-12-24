@@ -9,6 +9,7 @@ BINANCE = "https://data-api.binance.vision/api/v3/ticker/price"
 PAGINAS = 4          # 250 por página: as 1.000 maiores
 PAGINAS_MEME = 2     # e as 500 maiores memecoins
 DIFERENCA_MAXIMA = 0.05
+COPIAS = ("binance-peg", "bridged", "wrapped", "wormhole")  # a mesma moeda em outra rede
 
 
 def pagina(n, **filtro):
@@ -35,7 +36,7 @@ def montar(moedas, memes, precos):
     itens, usados = [], set()
     unicas = {m["id"]: m for m in [*moedas, *memes]}.values()
     for m in sorted(unicas, key=lambda m: -(m["market_cap"] or 0)):
-        if not m["current_price"]:
+        if not m["current_price"] or any(p in m["name"].lower() for p in COPIAS):
             continue
         par = par_da_binance(m, precos)
         if par in usados:  # fica com a de maior valor de mercado

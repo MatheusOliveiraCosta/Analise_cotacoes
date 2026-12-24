@@ -56,19 +56,19 @@ def resumir(valores, pontos=24):
     return [arred(x, 5) for x in v]
 
 
-# Do mais longo para o mais curto, para não sobrar pedaço
+# Termos do registro que se repetem em quase todo fundo. Do mais longo para o mais curto.
 _SOBRAS = [
-    r"RESPONSABILIDADE LIMITADA", r"RESP\.? ?LIMITADA", r"RESP\.? ?LTDA", r"- ?RL\b",
-    r"FUNDO DE INVESTIMENTOS? EM COTAS DE FUNDOS? DE INVESTIMENTOS?",
-    r"FUNDO DE INVESTIMENTOS? EM COTAS DE", r"FUNDO DE INVESTIMENTOS? EM COTAS",
-    r"FUNDO DE INVESTIMENTOS? FINANCEIROS?", r"CLASSE DE INVESTIMENTOS? EM COTAS DE",
-    r"FUNDO DE INVESTIMENTOS? IMOBILI[ÁA]RIOS?", r"FUNDOS? DE INVESTIMENTOS?",
-    r"FUNDO DE [ÍI]NDICE", r"CLASSE DE [ÍI]NDICE", r"CLASSE [ÚU]NICA DE COTAS", r"CLASSE DE COTAS", r"CLASSE [ÚU]NICA",
+    r"-? ?RESPONSABILIDADE LIMITADA", r"-? ?RESP\.? ?(LIMITADA|LTDA|LIM)\b\.?", r"-? ?\bRL$", r"FDO\.? INV\.? IMOB\w*\.?",
+    r"FUNDOS? DE INVESTIMENTOS?( FINANCEIROS?)?( EM COTAS)?( DE FUNDOS? DE INVESTIMENTOS?)?( FINANCEIROS?)?",
+    r"(D[AE] )?CLASSES? DE INVESTIMENTOS?( FINANCEIROS?)?( EM COTAS)?", r"(D[AE] )?CLASSES? ([ÚU]NICAS? )?DE (COTAS|[ÍI]NDICE)",
+    r"FUNDO DE [ÍI]NDICE", r"FIC DE CLASSES? DE FIF", r"CLASSE [ÚU]NICA", r"FI FINANCEIRO", r"EM COTAS DE", r"IMOBILI[ÁA]RIO(?= *-? *FII)",
+    r"(D[AE] )?\bCIC\b", r"\bFIF\b",
 ]
 _MINUSCULAS = {"de", "da", "do", "das", "dos", "e", "em", "a", "o", "no", "na"}
+_ESPECIAIS = {"ISHARES": "iShares", "IDIV": "IDIV", "IFIX": "IFIX", "NU": "Nu", "IT": "It", "S&P500®": "S&P500"}
 _SIGLAS = {"FII", "FI", "FIC", "FIA", "FIM", "RF", "DI", "CDI", "LP", "CP", "ETF", "BB", "BTG", "XP", "BRL", "USD", "IPCA",
            "IMA", "ESG", "IE", "II", "III", "IV", "V", "VI", "RI", "TRX", "CSHG", "RBR", "JS", "HSI", "BNDES", "FIDC", "FIP",
-           "FIF", "CIC", "S&P", "MSCI", "B3", "BDR", "EUA", "FMP", "FGTS", "PGBL", "VGBL", "SPX", "ARX", "JGP", "BNP"}
+           "S&P", "S&P500", "BM&FBOVESPA", "IBRX", "PIBB", "UBS", "FAPI", "MSCI", "B3", "BDR", "EUA", "FMP", "FGTS", "PGBL", "VGBL", "SPX", "ARX", "JGP", "BNP"}
 
 
 def nome_curto(nome):
@@ -76,10 +76,15 @@ def nome_curto(nome):
     limpo = re.sub(r"\s+", " ", nome.upper())
     for s in _SOBRAS:
         limpo = re.sub(s, " ", limpo)
+    limpo = limpo.replace(" EM AÇÕES", " AÇÕES")
     limpo = re.sub(r"\s+", " ", re.sub(r"\s[-–]+(?=\s|$)|\(\s*\)", " ", limpo)).strip(" -–,")
+    while m := re.search(r" (DE|DA|DO|EM|E)$", limpo):  # preposição que sobrou no fim
+        limpo = limpo[:m.start()]
     palavras = []
     for i, p in enumerate((limpo or nome).split()):
-        if p in _SIGLAS or any(c.isdigit() for c in p):
+        if p in _ESPECIAIS:
+            palavras.append(_ESPECIAIS[p])
+        elif p in _SIGLAS or any(c.isdigit() for c in p):
             palavras.append(p)
         elif i and p.lower() in _MINUSCULAS:
             palavras.append(p.lower())

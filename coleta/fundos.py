@@ -13,6 +13,8 @@ BASE = "https://dados.cvm.gov.br/dados/FI"
 MESES = 13           # 12 meses cheios e o atual
 SALTO_SUSPEITO = 0.5  # cota que muda 50% entre duas semanas costuma ser desdobramento, não ganho
 
+GANHO_SUSPEITO = 300  # % em 12 meses
+
 
 def _csv(zip_bytes, nome, **opcoes):
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
@@ -96,9 +98,10 @@ def resumo(df, nomes, ate):
         dia = ret(ultimas.iloc[-2]) if len(ultimas) > 1 else None
         mes_atras = tabela[cnpj].loc[:ate - pd.Timedelta(days=30)].dropna().tail(1)
         mes = ret(mes_atras.iloc[0]) if len(mes_atras) and limpa(5) else None
+        ano = ret(s.iloc[0]) if limpa(52) else None
         linhas.append([cnpj, nome_curto(nome), classe_de(classificacao, nome), round(a["pl"]), int(a["cotistas"]),
                        arred(a["cota"], 8), dia if dia is None or abs(dia) < 50 else None, mes,
-                       ret(s.iloc[0]) if limpa(52) else None])
+                       ano if ano is None or ano < GANHO_SUSPEITO else None])
         if limpa(52):
             series[cnpj] = [arred(v, 7) for v in s]
     return linhas, series
