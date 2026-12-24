@@ -24,6 +24,13 @@ Mais de 27 mil ativos explicados para quem está começando: criptomoedas, memec
 | Fundos da bolsa (FIIs, ETFs, Fiagros e infraestrutura) | cerca de 700 | a cada 5 minutos, com atraso de cerca de 30 | brapi e Yahoo Finance |
 | Fundos de investimento | cerca de 25 mil | uma vez por dia útil | CVM |
 
+## Planejar
+
+A página [Planejar](https://coinview-brasil.vercel.app/#planejar) mostra quanto sobra no mês, quando a dívida acaba, quando a reserva de emergência fica pronta e o que muda ao cortar gastos. Também tem um questionário de perfil e uma lista dos riscos de cada tipo de investimento.
+
+- **Sem cadastro.** As contas rodam no navegador e nada é enviado. As respostas só ficam guardadas ali se a pessoa pedir.
+- **Não recomenda carteira.** Recomendar investimentos para o caso de alguém é atividade regulada (Resolução CVM 19). A lista de riscos é igual para todos os perfis.
+
 ## Como funciona
 
 ```text
