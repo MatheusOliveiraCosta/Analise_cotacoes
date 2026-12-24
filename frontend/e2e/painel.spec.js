@@ -8,7 +8,7 @@ test("abre com os seis ativos, sem erro e sem cortar a tela", async ({ page }) =
   await expect(page.locator("tbody tr")).toHaveCount(6);
   await expect(page.getByText(/^Fechamento de \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
   await expect(page.getByRole("img", { name: "Gráfico do preço" })).toBeVisible();
-  await expect(page.getByText("NaN")).toHaveCount(0);
+  await expect(page.getByText(/\bNaN\b/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect(erros).toEqual([]);
 });
