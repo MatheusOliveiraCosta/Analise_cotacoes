@@ -2,6 +2,8 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ABAS } from "./categorias.js";
 import { lerFundos, lerListas } from "./dados.js";
 import { Detalhe } from "./detalhe.jsx";
+import { hashDe, idDoHash } from "./endereco.js";
+import { favoritos, useFavoritos } from "./favoritos.js";
 import { simplificar } from "./formato.js";
 import { Planejar } from "./pagina-planejar.jsx";
 import { Icone, Marca } from "./pecas.jsx";
@@ -29,7 +31,13 @@ const lerPagina = () => (location.hash === "#planejar" ? "planejar" : "mercados"
 function usePagina() {
   const [pagina, setPagina] = useState(lerPagina);
   useEffect(() => {
-    const aoMudar = () => { setPagina(lerPagina()); scrollTo(0, 0); };
+    const aoMudar = () => {
+      const p = lerPagina();
+      setPagina(p);
+      if (idDoHash(location.hash)) return;
+      document.title = p === "planejar" ? "Planejar | CoinView" : "CoinView";
+      scrollTo(0, 0);
+    };
     addEventListener("hashchange", aoMudar);
     return () => removeEventListener("hashchange", aoMudar);
   }, []);
@@ -68,7 +76,7 @@ function Topo({ pagina, busca, onBusca }) {
           <Marca /><span aria-hidden="true" className="hidden sm:inline">oinView</span>
         </a>
         <Paginas pagina={pagina} className="hidden md:flex gap-6 ml-2 mr-auto" />
-        {pagina === "planejar" ? <span className="flex-1 md:hidden" /> : <><label className="flex-1 md:flex-none md:w-80 min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
+        {pagina === "planejar" ? <span className="flex-1 md:hidden" /> : <><label className="flex-1 md:flex-none md:w-52 lg:w-80 min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
           <Icone nome="busca" className="w-4 h-4" />
           <input ref={campo} type="search" value={busca} onChange={(e) => onBusca(e.target.value)} placeholder="Buscar ativo ou CNPJ" aria-label="Buscar ativo"
             className="flex-1 min-w-0 bg-transparent text-sm text-texto placeholder:text-texto-3 outline-none [&::-webkit-search-cancel-button]:hidden" />
@@ -106,7 +114,10 @@ export default function Dashboard() {
   const [quandoFoi, setQuandoFoi] = useState({});
   const [sel, setSel] = useState(null);
   const [erro, setErro] = useState(null);
-  const [aba, setAba] = useState("DESTAQUES");
+  // Quem já tem favoritos começa por eles
+  const [aba, setAba] = useState(() => (favoritos().length ? "FAVORITOS" : "DESTAQUES"));
+  const marcados = useFavoritos();
+  const [pedido, setPedido] = useState(() => idDoHash(location.hash)); // ativo que veio no endereço
   const [classe, setClasse] = useState(null);
   const [busca, setBusca] = useState("");
   const termo = simplificar(useDeferredValue(busca));
@@ -126,7 +137,13 @@ export default function Dashboard() {
     return () => { vivo = false; parar(); };
   }, []);
 
-  const querFundos = ABAS[aba].fundos || termo.length >= 3;
+  useEffect(() => {
+    const aoMudar = () => setPedido(idDoHash(location.hash));
+    addEventListener("hashchange", aoMudar);
+    return () => removeEventListener("hashchange", aoMudar);
+  }, []);
+
+  const querFundos = ABAS[aba].fundos || termo.length >= 3 || pedido?.startsWith("f:") || (aba === "FAVORITOS" && marcados.some((id) => id.startsWith("f:")));
   useEffect(() => {
     if (!querFundos || fundos) return;
     let vivo = true;
@@ -134,16 +151,33 @@ export default function Dashboard() {
     return () => { vivo = false; };
   }, [querFundos, fundos]);
 
+  // Abre o ativo do endereço assim que a lista dele chega
+  const achado = pedido && (pedido.startsWith("f:") ? fundos?.fundos : ativos)?.find((a) => a.id === pedido);
+  if (achado) {
+    setPedido(null);
+    setSel(achado);
+  }
+  const veioDoLink = useRef(!!pedido);
+  useEffect(() => {
+    if (!veioDoLink.current || pedido || !sel) return;
+    veioDoLink.current = false;
+    document.title = `${sel.nome} | CoinView`;
+    detalhe.current?.scrollIntoView(); // quem abre um link quer ver o ativo, não o resumo
+  }, [pedido, sel]);
+
   const visiveis = useMemo(() => {
     const todos = fundos ? [...ativos, ...fundos.fundos] : ativos;
     if (termo) return buscar(todos, termo);
+    if (aba === "FAVORITOS") return marcados.map((id) => todos.find((a) => a.id === id)).filter(Boolean);
     const { filtro, ordem } = ABAS[aba];
     const lista = todos.filter((a) => filtro(a) && (!classe || a.classe === classe));
     return ordem ? lista.sort(ordem) : lista;
-  }, [ativos, fundos, aba, classe, termo]);
+  }, [ativos, fundos, aba, classe, termo, marcados]);
 
   function escolher(a) {
     setSel(a);
+    document.title = `${a.nome} | CoinView`;
+    history.replaceState(null, "", hashDe(a)); // o endereço da barra já serve para compartilhar
     // Com uma coluna só, o detalhe fica abaixo da tabela: leva a pessoa até ele.
     if (matchMedia("(max-width: 1279px)").matches) detalhe.current?.scrollIntoView({ behavior: "smooth" });
   }
@@ -193,8 +227,11 @@ export default function Dashboard() {
                     </div>
                   )}
                   {visiveis.length > 0 && (
-                    <Tabela key={`${aba}|${classe}|${termo}|${!!fundos}`} itens={visiveis} sel={sel?.id} onSel={escolher}
+                    <Tabela key={`${aba}|${classe}|${termo}|${!!fundos}|${aba === "FAVORITOS" ? marcados.length : ""}`} itens={visiveis} sel={sel?.id} onSel={escolher}
                       grafico={info.grafico} tamanho={info.tamanho} fundos={info.fundos} />
+                  )}
+                  {aba === "FAVORITOS" && !termo && !marcados.length && (
+                    <p className="py-6 text-texto-2">Você ainda não tem favoritos. Escolha um ativo e toque na estrela para ele aparecer aqui.</p>
                   )}
                   {esperando && !erroFundos && <p className="py-6 text-texto-3">Carregando os fundos de investimento...</p>}
                   {esperando && erroFundos && <p className="py-6 text-queda">A lista de fundos de investimento não carregou. Troque de aba e volte para tentar de novo.</p>}

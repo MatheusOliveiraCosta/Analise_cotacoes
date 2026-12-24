@@ -4,7 +4,8 @@ import { corDe, curto, dataBR, dataHora, moeda, num, quando, SINAIS, variacao } 
 import { Grafico } from "./grafico.jsx";
 import { lerDiario, lerPeriodo, periodoInicial, PERIODOS, periodosDe } from "./historico.js";
 import { calcular, diasFechados } from "./indicadores.js";
-import { DiaVivo, Simbolo } from "./pecas.jsx";
+import { hashDe } from "./endereco.js";
+import { DiaVivo, Estrela, Icone, Simbolo } from "./pecas.jsx";
 import { useEstado, usePreco } from "./vivo.js";
 
 function textoRsi(rsi) {
@@ -101,6 +102,23 @@ function deQuando(a, estado, quandoFoi) {
   return quandoFoi.cripto ? `Preço de ${dataHora(quandoFoi.cripto)}` : "Último preço salvo";
 }
 
+function CopiarLink({ a }) {
+  const [copiado, setCopiado] = useState(false);
+  async function copiar() {
+    const url = location.href.split("#")[0] + hashDe(a);
+    try { await navigator.clipboard.writeText(url); }
+    catch { prompt("Copie o link:", url); return; }
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2500);
+  }
+  return (
+    <button type="button" onClick={copiar} aria-label={`Copiar link de ${a.nome}`} title="Copiar link" className="relative grid place-items-center w-10 h-10 flex-none rounded-lg text-texto-3 hover:text-texto hover:bg-campo">
+      <Icone nome="link" />
+      <span role="status" className={copiado ? "absolute top-full right-0 mt-1 z-10 px-2.5 py-1.5 rounded-md bg-texto text-fundo text-xs whitespace-nowrap" : "sr-only"}>{copiado ? "Link copiado" : ""}</span>
+    </button>
+  );
+}
+
 export function Detalhe({ a, dolar, quandoFoi }) {
   const [periodo, setPeriodo] = useState(periodoInicial(a));
   const [res, setRes] = useState({ chave: "", dados: null });
@@ -132,6 +150,10 @@ export function Detalhe({ a, dolar, quandoFoi }) {
           <h2 className="text-xl font-bold tracking-tight [overflow-wrap:anywhere]">{a.nome}</h2>
           <p className={`font-medium ${s ? corDe(s.lado) : "text-texto-2"}`}>{s ? s.texto : a.classe ?? a.cod}</p>
         </div>
+        <div className="flex self-start -mr-2">
+          <CopiarLink a={a} />
+          <Estrela a={a} className="w-10 h-10 hover:bg-campo" />
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -141,10 +163,10 @@ export function Detalhe({ a, dolar, quandoFoi }) {
       {a.moeda === "USD" && dolar && <p className="mt-2 text-texto-2">Cerca de {moeda(atual.preco * usd.preco, "BRL")}</p>}
       <p className="mt-2 text-texto-3">{deQuando(a, estado, quandoFoi)}</p>
 
-      <div className="mt-6 flex justify-between sm:justify-start gap-x-3 sm:gap-x-5 border-b border-linha" role="group" aria-label="Período do gráfico">
+      <div className="mt-6 flex justify-between sm:justify-start gap-x-2 min-[360px]:gap-x-3 sm:gap-x-5 border-b border-linha" role="group" aria-label="Período do gráfico">
         {periodosDe(a).map((k) => (
           <button key={k} type="button" aria-pressed={k === periodo} onClick={() => setPeriodo(k)}
-            className={`py-2.5 -mb-px border-b-2 font-medium whitespace-nowrap ${k === periodo ? "border-destaque text-texto" : "border-transparent text-texto-3 hover:text-texto"}`}>
+            className={`py-2.5 -mb-px border-b-2 font-medium whitespace-nowrap max-[359px]:text-xs ${k === periodo ? "border-destaque text-texto" : "border-transparent text-texto-3 hover:text-texto"}`}>
             {PERIODOS[k].rotulo}
           </button>
         ))}
