@@ -1,106 +1,80 @@
-# Análise de Cotações
+# Painel de Mercado
 
-Painel que busca a cotação diária de dois ativos (Bitcoin e um fundo imobiliário
-brasileiro), calcula a variação percentual, gera um resumo em português via IA
-(Groq/Llama) e exibe tudo num dashboard web.
+Criptomoedas e fundos imobiliários explicados para quem está começando. O painel mostra o preço, a tendência e o que os indicadores querem dizer, em linguagem simples.
 
-## Arquitetura
+![Painel no computador](docs/painel.png)
 
+<p align="center">
+  <img src="docs/celular.png" width="260" alt="Resumo do mercado no celular">
+  <img src="docs/celular-detalhe.png" width="260" alt="Gráfico de 6 meses no celular">
+</p>
+
+> Os preços são do último dia fechado, não em tempo real. O painel é informativo e **não é recomendação de investimento**.
+
+## O que ele acompanha
+
+| Criptomoedas | Fundos imobiliários |
+| --- | --- |
+| Bitcoin, Ethereum e Solana | MXRF11, HGLG11 e KNIP11 |
+
+Para trocar os ativos, edite `ATIVOS` em `indicadores.py`.
+
+## Como funciona
+
+```text
+Yahoo Finance ─▶ etl_pipeline.py ─▶ banco ─▶ api.py (FastAPI)
+                  indicadores e              │
+                  explicações                ▼
+                                       exportar.py ─▶ arquivos JSON ─▶ site (React)
 ```
-┌─────────────────┐     ┌──────────┐     ┌─────────┐     ┌───────────┐
-│  etl_pipeline.py │ ──▶ │  MySQL   │ ◀── │ api.py  │ ◀── │   React   │
-│  (yfinance+Groq) │     │ (db.py)  │     │(FastAPI)│     │ (frontend)│
-└─────────────────┘     └──────────┘     └─────────┘     └───────────┘
-     roda quando           guarda o          serve o          exibe o
-     você quiser           resultado         mais recente      resultado
-     atualizar             mais recente      via HTTP          no navegador
-```
 
-A coleta de dados é separada do serviço: o `etl_pipeline.py` busca os dados,
-gera o resumo com IA e salva no banco. A API (`api.py`) só lê o último
-resultado salvo — por isso responde instantaneamente, sem esperar
-yfinance/Groq a cada acesso.
+De segunda a sexta, às 19h30, o GitHub Actions busca as cotações, recalcula tudo e atualiza os arquivos que o site lê. Assim, o site publicado não precisa de servidor nem de banco no ar. Se a busca falhar, ele continua com os últimos dados.
 
-## Stack
+## Decisões que evitam números errados
 
-- **Coleta/ETL**: Python, yfinance, pandas
-- **IA**: Groq (Llama 3.3 70B), com Few-Shot + Chain-of-Thought no prompt
-- **Banco**: MySQL, via SQLAlchemy
-- **Backend**: FastAPI
-- **Frontend**: React (Vite) + Tailwind CSS
+- **Período é de calendário, não de linhas.** A B3 tem cerca de 21 pregões por mês, mas cripto negocia todo dia. Contando linhas, "3 meses" de Bitcoin mostrariam só 63 dias.
+- **O dia em andamento fica de fora.** Cripto nunca fecha, então a última cotação costuma ser parcial e distorce a variação e o volume.
+- **Ou atualiza tudo, ou nada.** Se um ativo falhar, os dados anteriores continuam valendo.
+- **A IA é opcional.** Sem chave, ou se a resposta vier fora do formato, a explicação é montada por regras.
 
-## Pré-requisitos
+## Tecnologias
 
-- Python 3.10+
-- Node.js 18+
-- MySQL rodando localmente (ou acessível)
-- Uma chave de API da Groq ([console.groq.com](https://console.groq.com), grátis)
+Python · pandas · FastAPI · SQLAlchemy (SQLite ou MySQL) · Groq · React · Vite · Tailwind CSS · GitHub Actions · pytest · Playwright
 
-## Setup
+## Rodar no seu computador
 
-### 1. Backend (Python)
+Precisa de Python 3.12+ e Node.js 22+.
 
 ```bash
-pip install yfinance pandas python-dotenv groq "fastapi[standard]" sqlalchemy pymysql
+pip install -r requirements.txt
+python etl_pipeline.py            # busca as cotações
+uvicorn api:app --reload          # API em http://localhost:8000/docs
 ```
 
-Crie um arquivo `.env` na raiz do projeto:
-
-```
-GROQ_API_KEY=sua_chave_aqui
-DATABASE_URL=mysql+pymysql://usuario:senha@localhost:3306/analise_cotacoes
-```
-
-No MySQL, crie o banco (as tabelas são criadas automaticamente na primeira
-execução):
-
-```sql
-CREATE DATABASE analise_cotacoes;
-```
-
-### 2. Frontend (React)
+Em outro terminal:
 
 ```bash
 cd frontend
 npm install
+npm run dev                       # site em http://localhost:5173
 ```
 
-## Como rodar
+O site usa os arquivos prontos de `frontend/public/dados`. Para usar a sua API, crie `frontend/.env.local` com `VITE_API_URL=http://localhost:8000`.
 
-São 3 processos, cada um em seu próprio terminal, todos a partir da raiz do
-projeto (exceto o frontend):
+**Opcional:** copie `.env.example` para `.env` se quiser usar MySQL ou as explicações por IA.
+
+## API
+
+| Rota | Devolve |
+| --- | --- |
+| `GET /api/ativos` | Preço, variação, indicadores e sinal de cada ativo |
+| `GET /api/ativos/{ticker}/serie?intervalo=1M` | Histórico do período: `1M`, `3M` ou `6M` |
+| `GET /api/ativos/{ticker}/analise` | Explicação do ativo |
+| `GET /api/analise` | Resumo da última análise |
+
+## Testes
 
 ```bash
-# 1. Popula o banco com dados frescos (rode sempre que quiser atualizar)
-py etl_pipeline.py
-
-# 2. Sobe a API
-py -m uvicorn api:app --reload
-
-# 3. Sobe o frontend (dentro da pasta frontend/)
-npm run dev
+pip install -r requirements-dev.txt && python -m pytest
+cd frontend && npx playwright install chromium && npm run build && npm run test:e2e
 ```
-
-Depois, abra `http://localhost:5173` no navegador.
-
-## Estrutura de arquivos
-
-```
-.
-├── etl_pipeline.py    # extração, transformação, prompt, chamada à IA
-├── db.py              # modelos SQLAlchemy e funções de salvar/ler
-├── api.py             # rotas FastAPI
-├── .env                # chaves e credenciais (não versionado)
-└── frontend/
-    ├── src/
-    │   ├── App.jsx     # componente principal (estados: carregando/erro/dados)
-    │   └── index.css   # tema Tailwind
-    └── vite.config.js
-```
-
-## Endpoints
-
-| Rota            | Método | Descrição                                    |
-|-----------------|--------|-----------------------------------------------|
-| `/api/analise`  | GET    | Retorna o resumo e as variações mais recentes |
-| `/docs`         | GET    | Documentação interativa (Swagger, automática) |
