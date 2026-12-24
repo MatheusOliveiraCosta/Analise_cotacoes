@@ -3,6 +3,7 @@ import { ABAS } from "./categorias.js";
 import { lerFundos, lerListas } from "./dados.js";
 import { Detalhe } from "./detalhe.jsx";
 import { simplificar } from "./formato.js";
+import { Planejar } from "./pagina-planejar.jsx";
 import { Icone, Marca } from "./pecas.jsx";
 import { Resumo } from "./resumo.jsx";
 import { Tabela } from "./tabela.jsx";
@@ -23,7 +24,30 @@ function AoVivo() {
   );
 }
 
-function Topo({ busca, onBusca }) {
+// O endereço guarda a página (#planejar), para dar para abrir direto e usar o voltar do navegador.
+const lerPagina = () => (location.hash === "#planejar" ? "planejar" : "mercados");
+function usePagina() {
+  const [pagina, setPagina] = useState(lerPagina);
+  useEffect(() => {
+    const aoMudar = () => { setPagina(lerPagina()); scrollTo(0, 0); };
+    addEventListener("hashchange", aoMudar);
+    return () => removeEventListener("hashchange", aoMudar);
+  }, []);
+  return pagina;
+}
+
+function Paginas({ pagina, className }) {
+  return (
+    <nav aria-label="Páginas" className={className}>
+      {[["mercados", "#mercados", "Mercados"], ["planejar", "#planejar", "Planejar"]].map(([id, href, nome]) => (
+        <a key={id} href={href} aria-current={id === pagina ? "page" : undefined}
+          className={`font-semibold ${id === pagina ? "text-texto" : "text-texto-3 hover:text-texto"}`}>{nome}</a>
+      ))}
+    </nav>
+  );
+}
+
+function Topo({ pagina, busca, onBusca }) {
   const [tema, alternar] = useTema();
   const campo = useRef(null);
   useEffect(() => {
@@ -43,7 +67,8 @@ function Topo({ busca, onBusca }) {
           {/* No logo, o símbolo faz o papel da letra C */}
           <Marca /><span aria-hidden="true" className="hidden sm:inline">oinView</span>
         </a>
-        <label className="flex-1 md:flex-none md:w-80 md:ml-auto min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
+        <Paginas pagina={pagina} className="hidden md:flex gap-6 ml-2 mr-auto" />
+        {pagina === "planejar" ? <span className="flex-1 md:hidden" /> : <><label className="flex-1 md:flex-none md:w-80 min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
           <Icone nome="busca" className="w-4 h-4" />
           <input ref={campo} type="search" value={busca} onChange={(e) => onBusca(e.target.value)} placeholder="Buscar ativo ou CNPJ" aria-label="Buscar ativo"
             className="flex-1 min-w-0 bg-transparent text-sm text-texto placeholder:text-texto-3 outline-none [&::-webkit-search-cancel-button]:hidden" />
@@ -51,12 +76,13 @@ function Topo({ busca, onBusca }) {
             ? <button type="button" onClick={() => onBusca("")} aria-label="Limpar busca"><Icone nome="fechar" className="w-4 h-4" /></button>
             : <kbd className="hidden md:block font-sans text-xs px-1.5 rounded border border-linha bg-fundo">/</kbd>}
         </label>
-        <AoVivo />
+        <AoVivo /></>}
         <button type="button" onClick={alternar} aria-label={tema === "escuro" ? "Usar modo claro" : "Usar modo escuro"}
           className="grid place-items-center w-10 h-10 flex-none rounded-lg border border-linha hover:bg-campo">
           <Icone nome={tema === "escuro" ? "sol" : "lua"} />
         </button>
       </div>
+      <Paginas pagina={pagina} className="md:hidden flex gap-6 px-4 pb-3 text-sm" />
     </header>
   );
 }
@@ -73,6 +99,7 @@ function buscar(ativos, termo) {
 }
 
 export default function Dashboard() {
+  const pagina = usePagina();
   const [ativos, setAtivos] = useState([]);
   const [fundos, setFundos] = useState(null); // { dia, fundos }, lido só quando precisa
   const [erroFundos, setErroFundos] = useState(false);
@@ -128,8 +155,8 @@ export default function Dashboard() {
 
   return (
     <>
-      <Topo busca={busca} onBusca={(v) => { if (v && !busca) scrollTo(0, 0); setBusca(v); }} />
-      <main className="max-w-[1440px] mx-auto px-4 md:px-8 py-8 md:py-10 flex flex-col gap-10 md:gap-12">
+      <Topo pagina={pagina} busca={busca} onBusca={(v) => { if (v && !busca) scrollTo(0, 0); setBusca(v); }} />
+      {pagina === "planejar" ? <Planejar /> : <main className="max-w-[1440px] mx-auto px-4 md:px-8 py-8 md:py-10 flex flex-col gap-10 md:gap-12">
         {erro && (
           <p role="alert" className="border border-queda text-queda rounded-lg px-5 py-3">
             Não foi possível carregar os dados ({erro}). Tente recarregar a página.
@@ -173,7 +200,7 @@ export default function Dashboard() {
                   {esperando && erroFundos && <p className="py-6 text-queda">A lista de fundos de investimento não carregou. Troque de aba e volte para tentar de novo.</p>}
                   {termo && !visiveis.length && !esperando && <p className="py-6 text-texto-2">Confira a grafia ou busque pelo código, como BTC, MXRF11 ou USD.</p>}
                 </section>
-                <div ref={detalhe} className="min-w-0 scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+                <div ref={detalhe} className="min-w-0 scroll-mt-28 md:scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
                   {sel && <Detalhe key={sel.id} a={sel} dolar={dolar} quandoFoi={quandoTudo} />}
                 </div>
               </div>
@@ -185,7 +212,7 @@ export default function Dashboard() {
           <a className="underline" href="https://dados.cvm.gov.br">CVM</a> (fundos de investimento). Os valores podem ter atraso ou erro.
           Este painel é informativo e não é recomendação de investimento.
         </footer>
-      </main>
+      </main>}
     </>
   );
 }
