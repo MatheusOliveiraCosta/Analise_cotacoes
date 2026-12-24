@@ -3,14 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Painel de Mercado</title>
+    <title>CoinView</title>
     <meta name="description" content="Cripto e fundos imobiliários explicados em linguagem simples, com preços, tendência e indicadores do último fechamento." />
-    <meta name="theme-color" content="#0b1326" />
+    <meta name="theme-color" content="#f8fafc" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Painel de Mercado" />
+    <meta property="og:title" content="CoinView" />
     <meta property="og:description" content="Cripto e fundos imobiliários explicados em linguagem simples." />
+    <script>
+      // Antes da primeira pintura: a escolha salva ou, sem ela, o modo do aparelho
+      (() => {
+        let t = null;
+        try { t = localStorage.getItem("tema"); } catch { /* sem armazenamento */ }
+        if (t !== "claro" && t !== "escuro") t = matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+        document.documentElement.dataset.tema = t;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

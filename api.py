@@ -6,7 +6,7 @@ from sqlalchemy import select
 from db import SessionLocal, Analise, Cotacao, engine
 from indicadores import PERIODOS, calcular, recortar_periodo
 
-app = FastAPI(title="Painel de Mercado", description="Cotações, indicadores e explicações em linguagem simples.")
+app = FastAPI(title="CoinView", description="Cotações, indicadores e explicações em linguagem simples.")
 
 app.add_middleware(
     CORSMiddleware,

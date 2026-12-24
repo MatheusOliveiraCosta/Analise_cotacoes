@@ -1,12 +1,14 @@
-# Painel de Mercado
+# CoinView
 
 Criptomoedas e fundos imobiliários explicados para quem está começando. O painel mostra o preço, a tendência e o que os indicadores querem dizer, em linguagem simples.
 
-![Painel no computador](docs/painel.png)
+![Painel no modo escuro](docs/painel.png)
+
+![Painel no modo claro](docs/painel-claro.png)
 
 <p align="center">
-  <img src="docs/celular.png" width="260" alt="Resumo do mercado no celular">
-  <img src="docs/celular-detalhe.png" width="260" alt="Gráfico de 6 meses no celular">
+  <img src="docs/celular.png" width="260" alt="Resumo do mercado no celular, modo escuro">
+  <img src="docs/celular-detalhe.png" width="260" alt="Detalhe de um fundo no celular, modo claro">
 </p>
 
 > Os preços são do último dia fechado, não em tempo real. O painel é informativo e **não é recomendação de investimento**.
@@ -36,6 +38,12 @@ De segunda a sexta, às 19h30, o GitHub Actions busca as cotações, recalcula t
 - **O dia em andamento fica de fora.** Cripto nunca fecha, então a última cotação costuma ser parcial e distorce a variação e o volume.
 - **Ou atualiza tudo, ou nada.** Se um ativo falhar, os dados anteriores continuam valendo.
 - **A IA é opcional.** Sem chave, ou se a resposta vier fora do formato, a explicação é montada por regras.
+
+## Design
+
+- **Modo claro e escuro.** O site começa no modo do aparelho e lembra a sua escolha. As cores ficam em `frontend/src/index.css`.
+- **Busca, abas e ordenação.** A tecla `/` leva direto à busca.
+- **Forma com significado.** Símbolo redondo é criptomoeda; quadrado é fundo imobiliário.
 
 ## Tecnologias
 
