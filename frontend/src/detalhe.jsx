@@ -115,7 +115,7 @@ export function Detalhe({ a, dolar, quandoFoi }) {
     let vivo = true;
     lerPeriodo(a, periodo)
       .then((dados) => vivo && setRes({ chave, dados }))
-      .catch(() => vivo && setRes({ chave, dados: [] }));
+      .catch(() => vivo && setRes({ chave, dados: [], falhou: true }));
     return () => { vivo = false; };
   }, [a, periodo, chave]);
 
@@ -150,7 +150,9 @@ export function Detalhe({ a, dolar, quandoFoi }) {
         ))}
       </div>
       <div className="mt-5 h-60">
-        {serie === null ? <div className="h-full grid place-items-center text-texto-3">Carregando...</div> : <Grafico serie={serie} m={m} />}
+        {serie === null ? <div className="h-full grid place-items-center text-texto-3">Carregando...</div>
+          : res.falhou ? <div className="h-full grid place-items-center text-center text-texto-2">O gráfico não carregou. Espere um minuto e escolha o período de novo.</div>
+          : <Grafico serie={serie} m={m} />}
       </div>
       {mudou != null && (
         <>
