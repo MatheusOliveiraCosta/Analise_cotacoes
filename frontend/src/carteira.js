@@ -20,3 +20,22 @@ export function calcularCarteira(itens) {
   const total = ativos.some((a) => a.valor == null) ? null : ativos.reduce((s, a) => s + a.valor, 0);
   return { total, ativos: ativos.map((a) => ({ ...a, parte: total > 0 ? (a.valor / total) * 100 : null })) };
 }
+
+const ID = /^[cmbf]:./; // cripto, moeda, bolsa ou fundo, como em dados.js
+
+/** Quantidade que faz sentido guardar. Zero fica de fora: é o mesmo que não ter o ativo. */
+export const quantidadeValida = (q) => Number.isFinite(q) && q > 0;
+
+/**
+ * Aproveita só o que é um ativo de verdade em dados que vieram de fora do código, como os do navegador.
+ * Eles podem ter sido editados à mão ou gravados por uma versão antiga do site.
+ */
+export function limparItens(dados) {
+  if (!Array.isArray(dados)) return [];
+  const porId = new Map();
+  for (const x of dados) {
+    if (typeof x?.id !== "string" || !ID.test(x.id) || !quantidadeValida(x.quantidade) || porId.has(x.id)) continue;
+    porId.set(x.id, { id: x.id, quantidade: x.quantidade });
+  }
+  return [...porId.values()];
+}
