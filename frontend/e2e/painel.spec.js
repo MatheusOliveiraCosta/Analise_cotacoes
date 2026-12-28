@@ -161,7 +161,7 @@ test("a cópia que vai junto com o site está completa", () => {
 test("nenhuma largura comum faz a página rolar para o lado", async ({ page }) => {
   await preparar(page);
   await expect(linhas(page)).toHaveCount(14);
-  for (const pagina of ["mercados", "planejar"]) {
+  for (const pagina of ["mercados", "planejar", "carteira"]) {
     await page.evaluate((p) => { location.hash = p; }, pagina);
     for (const largura of [320, 360, 390, 640, 768, 820, 1024, 1280, 1920]) {
       await page.setViewportSize({ width: largura, height: 800 });

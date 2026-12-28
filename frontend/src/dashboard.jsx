@@ -1,10 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { buscar } from "./busca.js";
 import { ABAS } from "./categorias.js";
-import { lerFundos, lerListas } from "./dados.js";
+import { lerListas } from "./dados.js";
 import { Detalhe } from "./detalhe.jsx";
 import { hashDe, idDoHash } from "./endereco.js";
 import { favoritos, useFavoritos } from "./favoritos.js";
 import { simplificar } from "./formato.js";
+import { useFundos } from "./fundos.js";
+import { Carteira } from "./pagina-carteira.jsx";
 import { Planejar } from "./pagina-planejar.jsx";
 import { Icone, Marca } from "./pecas.jsx";
 import { Resumo } from "./resumo.jsx";
@@ -26,8 +29,9 @@ function AoVivo() {
   );
 }
 
+const PAGINAS = { mercados: "Mercados", planejar: "Planejar", carteira: "Minha carteira" };
 // O endereço guarda a página (#planejar), para dar para abrir direto e usar o voltar do navegador.
-const lerPagina = () => (location.hash === "#planejar" ? "planejar" : "mercados");
+const lerPagina = () => (["planejar", "carteira"].find((p) => location.hash === `#${p}`) ?? "mercados");
 function usePagina() {
   const [pagina, setPagina] = useState(lerPagina);
   useEffect(() => {
@@ -35,7 +39,7 @@ function usePagina() {
       const p = lerPagina();
       setPagina(p);
       if (idDoHash(location.hash)) return;
-      document.title = p === "planejar" ? "Planejar | CoinView" : "CoinView";
+      document.title = p === "mercados" ? "CoinView" : `${PAGINAS[p]} | CoinView`;
       scrollTo(0, 0);
     };
     addEventListener("hashchange", aoMudar);
@@ -47,9 +51,9 @@ function usePagina() {
 function Paginas({ pagina, className }) {
   return (
     <nav aria-label="Páginas" className={className}>
-      {[["mercados", "#mercados", "Mercados"], ["planejar", "#planejar", "Planejar"]].map(([id, href, nome]) => (
-        <a key={id} href={href} aria-current={id === pagina ? "page" : undefined}
-          className={`font-semibold ${id === pagina ? "text-texto" : "text-texto-3 hover:text-texto"}`}>{nome}</a>
+      {Object.entries(PAGINAS).map(([id, nome]) => (
+        <a key={id} href={`#${id}`} aria-current={id === pagina ? "page" : undefined}
+          className={`font-semibold whitespace-nowrap ${id === pagina ? "text-texto" : "text-texto-3 hover:text-texto"}`}>{nome}</a>
       ))}
     </nav>
   );
@@ -75,8 +79,8 @@ function Topo({ pagina, busca, onBusca }) {
           {/* No logo, o símbolo faz o papel da letra C */}
           <Marca /><span aria-hidden="true" className="hidden sm:inline">oinView</span>
         </a>
-        <Paginas pagina={pagina} className="hidden md:flex gap-6 ml-2 mr-auto" />
-        {pagina === "planejar" ? <span className="flex-1 md:hidden" /> : <><label className="flex-1 md:flex-none md:w-52 lg:w-80 min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
+        <Paginas pagina={pagina} className="hidden lg:flex gap-6 ml-2 mr-auto" />
+        {pagina !== "mercados" ? <span className="flex-1 lg:hidden" /> : <><label className="flex-1 lg:flex-none lg:w-52 xl:w-80 min-w-0 flex items-center gap-2 h-10 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque">
           <Icone nome="busca" className="w-4 h-4" />
           <input ref={campo} type="search" value={busca} onChange={(e) => onBusca(e.target.value)} placeholder="Buscar ativo ou CNPJ" aria-label="Buscar ativo"
             className="flex-1 min-w-0 bg-transparent text-sm text-texto placeholder:text-texto-3 outline-none [&::-webkit-search-cancel-button]:hidden" />
@@ -90,27 +94,14 @@ function Topo({ pagina, busca, onBusca }) {
           <Icone nome={tema === "escuro" ? "sol" : "lua"} />
         </button>
       </div>
-      <Paginas pagina={pagina} className="md:hidden flex gap-6 px-4 pb-3 text-sm" />
+      <Paginas pagina={pagina} className="lg:hidden flex gap-5 sm:gap-6 px-4 md:px-8 pb-3 text-sm" />
     </header>
   );
-}
-
-const chaves = new WeakMap(); // o texto de busca de cada ativo, montado uma vez só
-function chaveDe(a) {
-  if (!chaves.has(a)) chaves.set(a, simplificar(`${a.cod} ${a.nome} ${a.cnpj ?? ""}`));
-  return chaves.get(a);
-}
-/** Código igual primeiro, depois o que começa com o termo; o resto na ordem da lista. */
-function buscar(ativos, termo) {
-  const nota = (a) => (simplificar(a.cod) === termo || simplificar(a.nome) === termo ? 0 : chaveDe(a).startsWith(termo) || simplificar(a.nome).startsWith(termo) ? 1 : 2);
-  return ativos.filter((a) => chaveDe(a).includes(termo)).map((a) => [nota(a), a]).sort((x, y) => x[0] - y[0]).map(([, a]) => a);
 }
 
 export default function Dashboard() {
   const pagina = usePagina();
   const [ativos, setAtivos] = useState([]);
-  const [fundos, setFundos] = useState(null); // { dia, fundos }, lido só quando precisa
-  const [erroFundos, setErroFundos] = useState(false);
   const [quandoFoi, setQuandoFoi] = useState({});
   const [sel, setSel] = useState(null);
   const [erro, setErro] = useState(null);
@@ -144,12 +135,7 @@ export default function Dashboard() {
   }, []);
 
   const querFundos = ABAS[aba].fundos || termo.length >= 3 || pedido?.startsWith("f:") || (aba === "FAVORITOS" && marcados.some((id) => id.startsWith("f:")));
-  useEffect(() => {
-    if (!querFundos || fundos) return;
-    let vivo = true;
-    lerFundos().then((d) => { if (vivo) { setFundos(d); setErroFundos(false); } }).catch(() => vivo && setErroFundos(true));
-    return () => { vivo = false; };
-  }, [querFundos, fundos]);
+  const [fundos, erroFundos] = useFundos(querFundos);
 
   // Abre o ativo do endereço assim que a lista dele chega
   const achado = pedido && (pedido.startsWith("f:") ? fundos?.fundos : ativos)?.find((a) => a.id === pedido);
@@ -190,7 +176,7 @@ export default function Dashboard() {
   return (
     <>
       <Topo pagina={pagina} busca={busca} onBusca={(v) => { if (v && !busca) scrollTo(0, 0); setBusca(v); }} />
-      {pagina === "planejar" ? <Planejar /> : <main className="max-w-[1440px] mx-auto px-4 md:px-8 py-8 md:py-10 flex flex-col gap-10 md:gap-12">
+      {pagina === "planejar" ? <Planejar /> : pagina === "carteira" ? <Carteira ativos={ativos} erro={erro} /> : <main className="max-w-[1440px] mx-auto px-4 md:px-8 py-8 md:py-10 flex flex-col gap-10 md:gap-12">
         {erro && (
           <p role="alert" className="border border-queda text-queda rounded-lg px-5 py-3">
             Não foi possível carregar os dados ({erro}). Tente recarregar a página.
@@ -237,7 +223,7 @@ export default function Dashboard() {
                   {esperando && erroFundos && <p className="py-6 text-queda">A lista de fundos de investimento não carregou. Troque de aba e volte para tentar de novo.</p>}
                   {termo && !visiveis.length && !esperando && <p className="py-6 text-texto-2">Confira a grafia ou busque pelo código, como BTC, MXRF11 ou USD.</p>}
                 </section>
-                <div ref={detalhe} className="min-w-0 scroll-mt-28 md:scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+                <div ref={detalhe} className="min-w-0 scroll-mt-28 lg:scroll-mt-20 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
                   {sel && <Detalhe key={sel.id} a={sel} dolar={dolar} quandoFoi={quandoTudo} />}
                 </div>
               </div>
