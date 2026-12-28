@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calcularCarteira, limparItens, valorDoAtivo } from "./carteira.js";
+import { calcularCarteira, lerQuantidade, limparItens, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
 
 const item = (id, quantidade, precoEmReais) => ({ id, quantidade, precoEmReais });
 const partes = (r) => r.ativos.map((a) => a.parte);
@@ -58,4 +58,19 @@ test("ao ler dados guardados, fica só o que é um ativo com quantidade maior qu
 
 test("ao ler dados guardados, um ativo repetido entra uma vez só e campos a mais são descartados", () => {
   assert.deepEqual(limparItens([{ id: "m:USD", quantidade: 1, extra: "x" }, { id: "m:USD", quantidade: 9 }]), [{ id: "m:USD", quantidade: 1 }]);
+});
+
+test("entende a quantidade escrita com vírgula, com ponto de milhar e com ponto no lugar da vírgula", () => {
+  const casos = { 10: 10, "0,5": 0.5, "0.5": 0.5, "1.500": 1500, "1.500,25": 1500.25, "1.234.567": 1234567, "1.5": 1.5, "0.015": 0.015, "0,00000001": 1e-8, " 7 ": 7, ",5": 0.5 };
+  for (const [texto, esperado] of Object.entries(casos)) assert.equal(lerQuantidade(texto), esperado, texto);
+});
+
+test("texto que não é uma quantidade maior que zero é recusado em vez de adivinhado", () => {
+  for (const texto of ["", " ", "0", "0,00", "-1", "abc", "1,2,3", "1,500.25", "1.2.3", "12.34,5", ",", ".", "1e5", "9".repeat(400)]) assert.equal(lerQuantidade(texto), null, texto);
+});
+
+test("a quantidade guardada volta para o campo sem mudar de valor", () => {
+  for (const q of [10, 0.5, 1500, 1234.567, 1e-8, 0.015, 1234567]) assert.equal(lerQuantidade(textoDaQuantidade(q)), q);
+  assert.equal(textoDaQuantidade(1234567.5), "1.234.567,5");
+  assert.equal(textoDaQuantidade(0.123456789012), "0,123456789012");
 });

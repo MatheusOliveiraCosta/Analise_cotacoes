@@ -39,3 +39,20 @@ export function limparItens(dados) {
   }
   return [...porId.values()];
 }
+
+/**
+ * Lê a quantidade que a pessoa escreveu: "1.500,25", "0,5" e também "0.5", comum em aplicativos de cripto.
+ * Ponto seguido de três números é milhar ("1.500" é mil e quinhentos), menos quando começa com zero ("0.015").
+ * Na dúvida devolve null: uma quantidade adivinhada daria um valor errado.
+ */
+export function lerQuantidade(texto) {
+  const t = texto.trim();
+  let numero = null;
+  if (/^([1-9]\d{0,2}(\.\d{3})+|\d*)(,\d*)?$/.test(t)) numero = t.replaceAll(".", "").replace(",", ".");
+  else if (/^\d*\.\d*$/.test(t)) numero = t;
+  const q = parseFloat(numero);
+  return quantidadeValida(q) ? q : null;
+}
+
+/** A quantidade do jeito brasileiro, com todas as casas: 0,00000001 bitcoin não pode virar zero. */
+export const textoDaQuantidade = (q) => q.toLocaleString("pt-BR", { maximumFractionDigits: 20 });
