@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { calcularCarteira, lerQuantidade, limparItens, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
+import { calcularCarteira, emReais, lerQuantidade, limparItens, somaConhecida, textoDaParte, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
 
 const item = (id, quantidade, precoEmReais) => ({ id, quantidade, precoEmReais });
 const partes = (r) => r.ativos.map((a) => a.parte);
@@ -73,4 +73,29 @@ test("a quantidade guardada volta para o campo sem mudar de valor", () => {
   for (const q of [10, 0.5, 1500, 1234.567, 1e-8, 0.015, 1234567]) assert.equal(lerQuantidade(textoDaQuantidade(q)), q);
   assert.equal(textoDaQuantidade(1234567.5), "1.234.567,5");
   assert.equal(textoDaQuantidade(0.123456789012), "0,123456789012");
+});
+
+test("preço em dólar vira real pela cotação, e o que já está em real não muda", () => {
+  assert.equal(emReais(100, "USD", 5.5), 550);
+  assert.equal(emReais(9.5, "BRL", 5.5), 9.5);
+  assert.equal(emReais(9.5, "BRL", null), 9.5);
+});
+
+test("sem preço, sem cotação do dólar ou em moeda desconhecida, não há preço em reais", () => {
+  for (const dolar of [null, undefined, NaN, 0, -5]) assert.equal(emReais(100, "USD", dolar), null);
+  for (const m of ["USD", "BRL"]) for (const preco of [null, undefined, NaN, 0]) assert.equal(emReais(preco, m, 5.5), null);
+  for (const m of ["EUR", undefined]) assert.equal(emReais(100, m, 5.5), null);
+});
+
+test("a soma parcial junta só os valores conhecidos, e sem nenhum ela não existe", () => {
+  assert.equal(somaConhecida([{ valor: 100 }, { valor: null }, { valor: 50 }]), 150);
+  assert.equal(somaConhecida([{ valor: null }]), null);
+  assert.equal(somaConhecida([]), null);
+});
+
+test("uma parte muito pequena não aparece como zero", () => {
+  assert.equal(textoDaParte(25), "25,0%");
+  assert.equal(textoDaParte(33.333), "33,3%");
+  assert.equal(textoDaParte(0.1), "0,1%");
+  assert.equal(textoDaParte(0.004), "menos de 0,1%");
 });

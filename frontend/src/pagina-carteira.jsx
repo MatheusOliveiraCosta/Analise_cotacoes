@@ -1,11 +1,11 @@
 import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { buscar } from "./busca.js";
 import { apagarCarteira, guardarAtivo, removerAtivo, useCarteira } from "./carteira-salva.js";
-import { lerQuantidade, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
+import { calcularCarteira, emReais, lerQuantidade, somaConhecida, textoDaParte, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
 import { moeda, simplificar } from "./formato.js";
 import { useFundos } from "./fundos.js";
 import { Icone, Simbolo } from "./pecas.jsx";
-import { usePreco } from "./vivo.js";
+import { usePreco, usePrecos } from "./vivo.js";
 
 const MOSTRA = 6; // resultados da busca
 const TIPOS = { c: "cripto", m: "moeda", b: "bolsa", f: "fundo" };
@@ -129,17 +129,62 @@ function Adicionar({ ativos, erro, itens, onGuardar }) {
   );
 }
 
-function Item({ a, quantidade, semPreco, onGuardar, onRemover }) {
+/** O total só aparece com o preço de todos os ativos. Faltando algum, diz o que ficou de fora e chama a soma de parcial. */
+function Total({ ativos, total, dolar, carregando }) {
+  const semPreco = ativos.filter((x) => x.valorOriginal == null);
+  const semDolar = ativos.filter((x) => x.valorOriginal != null && x.valor == null);
+  const soma = total ?? somaConhecida(ativos);
+  const nomes = (lista) => lista.map((x) => x.a.nome).join(", ");
+  return (
+    <div role="group" aria-label="Valor da carteira" className="border border-linha bg-painel rounded-2xl p-5 md:p-6 min-w-0">
+      {carregando ? <p className="text-texto-2">Carregando os preços para somar...</p> : (
+        <>
+          <p className="text-texto-2">{total == null && soma != null ? "Soma parcial em reais" : "Total em reais"}</p>
+          <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums [overflow-wrap:anywhere]">{soma != null ? moeda(soma, "BRL") : "Não dá para calcular agora"}</p>
+          {total == null && (
+            <div className="mt-3 flex flex-col gap-1 leading-relaxed [overflow-wrap:anywhere]">
+              {semPreco.length > 0 && <p className="text-queda">Sem preço agora: {nomes(semPreco)}.</p>}
+              {semDolar.length > 0 && <p className="text-queda">Sem a cotação do dólar para converter: {nomes(semDolar)}.</p>}
+              {soma != null && <p className="text-texto-2">O que falta ficou fora da soma, então este não é o total da sua carteira.</p>}
+            </div>
+          )}
+          {dolar != null && ativos.some((x) => x.a.moeda === "USD" && x.valor != null) && <p className="mt-2 text-texto-2">Criptomoedas convertidas com o dólar a {moeda(dolar, "BRL")}.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Junta cada ativo com o preço de agora. Fica separado da página para um preço novo não redesenhar a busca. */
+function Lista({ itens, ativoDe, dolar, carregando, onGuardar, onRemover }) {
+  const lista = itens.map((x) => ({ ...x, a: ativoDe(x.id) }));
+  const precos = usePrecos(dolar ? [...lista.map((x) => x.a), dolar] : lista.map((x) => x.a));
+  const cotacao = dolar ? precos.at(-1) : null;
+  const { total, ativos } = calcularCarteira(lista.map((x, i) => ({
+    ...x, valorOriginal: valorDoAtivo(x.quantidade, precos[i]), precoEmReais: emReais(precos[i], x.a.moeda, cotacao),
+  })));
+  return (
+    <>
+      <Total ativos={ativos} total={total} dolar={cotacao} carregando={itens.some((x) => carregando(x.id))} />
+      <ul className="border-t border-linha">
+        {ativos.map((x) => <Item key={x.id} {...x} semPreco={carregando(x.id) ? "Carregando..." : "Sem preço agora"} onGuardar={onGuardar} onRemover={onRemover} />)}
+      </ul>
+    </>
+  );
+}
+
+function Item({ a, quantidade, valor, valorOriginal, parte, semPreco, onGuardar, onRemover }) {
   const [editando, setEditando] = useState(false);
-  const { preco } = usePreco(a);
-  const valor = valorDoAtivo(quantidade, preco);
+  const emDolar = a.moeda === "USD" && valorOriginal != null;
   return (
     <li className="py-4 border-b border-linha flex flex-col gap-3">
       <div className="flex items-center justify-between gap-4">
         <Nome a={a} />
         <span className="flex flex-col items-end text-right min-w-0">
-          <span className="font-semibold text-[15px] tabular-nums">{valor == null ? semPreco : moeda(valor, a.moeda)}</span>
+          <span className="font-semibold text-[15px] tabular-nums">{valor != null ? moeda(valor, "BRL") : emDolar ? moeda(valorOriginal, "USD") : semPreco}</span>
+          {emDolar && valor != null && <span className="text-texto-2 tabular-nums">{moeda(valorOriginal, "USD")}</span>}
           <span className="text-texto-2 tabular-nums [overflow-wrap:anywhere]">{comUnidade(a, quantidade)}</span>
+          {parte != null && <span className="text-texto-2 tabular-nums">{textoDaParte(parte)} do total</span>}
         </span>
       </div>
       {editando ? (
@@ -173,6 +218,8 @@ export function Carteira({ ativos, erro }) {
   const [aviso, setAviso] = useState(null); // { texto, desfazer }
   const [naoGuardou, setNaoGuardou] = useState(false);
   const porId = useMemo(() => new Map([...ativos, ...(fundos?.fundos ?? [])].map((a) => [a.id, a])), [ativos, fundos]);
+
+  const dolar = porId.get("m:USD");
 
   function guardar(a, q, texto = `${a.nome}: ${comUnidade(a, q)} na carteira.`) {
     setNaoGuardou(!guardarAtivo(a.id, q));
@@ -211,11 +258,7 @@ export function Carteira({ ativos, erro }) {
           </div>
           {itens.length ? (
             <>
-              <ul className="border-t border-linha">
-                {itens.map((x) => (
-                  <Item key={x.id} a={ativoDe(x.id)} quantidade={x.quantidade} semPreco={carregando(x.id) ? "Carregando..." : "Sem preço agora"} onGuardar={guardar} onRemover={remover} />
-                ))}
-              </ul>
+              <Lista itens={itens} ativoDe={ativoDe} dolar={dolar} carregando={carregando} onGuardar={guardar} onRemover={remover} />
               <ApagarTudo onApagar={apagar} />
             </>
           ) : <p className="text-texto-2">Sua carteira está vazia. Busque um ativo e diga quanto você tem dele.</p>}
@@ -223,7 +266,7 @@ export function Carteira({ ativos, erro }) {
       </div>
 
       <footer className="border-t border-linha pt-5 text-xs leading-relaxed text-texto-3">
-        Os preços vêm de fontes públicas e podem ter atraso ou erro. Criptomoedas aparecem em dólar. O CoinView só faz a conta: não recomenda investimentos.
+        Os preços vêm de fontes públicas e podem ter atraso ou erro. Criptomoedas têm preço em dólar, convertido para reais pela cotação do momento. O CoinView só faz a conta: não recomenda investimentos.
       </footer>
     </main>
   );

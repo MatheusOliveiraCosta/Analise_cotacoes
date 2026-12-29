@@ -110,3 +110,56 @@ test("se o navegador não deixa guardar, avisa", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("Ela vale só até você fechar a página");
   await expect(itens(page)).toHaveCount(1);
 });
+
+// Preços escolhidos para dar para conferir a conta de cabeça.
+const cripto = [{ i: "bitcoin", n: "Bitcoin", c: "BTC", p: 1000 }];
+const bolsa = [{ i: "MXRF11", n: "Maxi Renda FII", k: "FII", p: 10 }];
+const moedas = [{ i: "USD", n: "Dólar americano", p: 5 }];
+async function abrirCom(page, carteira, listas = {}) {
+  for (const [nome, json] of Object.entries({ cripto, moedas, b3: bolsa, ...listas })) {
+    await page.route(`**/dados/${nome}.json`, (r) => (json ? r.fulfill({ json, headers: { "access-control-allow-origin": "*" } }) : r.fulfill({ status: 404 })));
+  }
+  await page.addInitScript((c) => localStorage.setItem("carteira", JSON.stringify(c)), Object.entries(carteira).map(([id, q]) => ({ id, quantidade: q })));
+  await page.goto("/#carteira");
+}
+const total = (page) => page.getByRole("group", { name: "Valor da carteira" });
+
+test("o total soma tudo em reais, convertendo a criptomoeda pelo dólar", async ({ page }) => {
+  await abrirCom(page, { "b:MXRF11": 100, "c:bitcoin": 0.5, "m:USD": 100 });
+  await expect(total(page)).toContainText(/Total em reais\s*R\$\s4\.000,00/); // 1.000 + 0,5 × 1.000 × 5 + 100 × 5
+  await expect(total(page)).toContainText(/dólar a R\$\s5,00/);
+  await expect(itens(page).nth(0)).toContainText("25,0%");
+  await expect(itens(page).nth(1)).toContainText(/R\$\s2\.500,00/);
+  await expect(itens(page).nth(1)).toContainText(/US\$\s500,00/);
+  await expect(itens(page).nth(1)).toContainText("62,5%");
+});
+
+test("o total muda quando o preço ao vivo da criptomoeda muda", async ({ page }) => {
+  let corretora;
+  await page.routeWebSocket(/binance/, (ws) => { corretora = ws; });
+  await abrirCom(page, { "c:bitcoin": 1 }, { cripto: [{ ...cripto[0], b: "BTCUSDT" }] });
+  await expect(total(page)).toContainText(/R\$\s5\.000,00/);
+  await expect.poll(() => !!corretora).toBe(true);
+  corretora.send(JSON.stringify([{ s: "BTCUSDT", c: "2000", o: "1000" }]));
+  await expect(total(page)).toContainText(/R\$\s10\.000,00/);
+});
+
+test("sem a cotação do dólar, avisa que a criptomoeda ficou fora e não chama a soma de total", async ({ page }) => {
+  await abrirCom(page, { "b:MXRF11": 100, "c:bitcoin": 0.5 }, { moedas: null });
+  await expect(total(page)).toContainText(/Soma parcial em reais\s*R\$\s1\.000,00/);
+  await expect(total(page)).toContainText("Sem a cotação do dólar para converter: Bitcoin.");
+  await expect(total(page)).not.toContainText("Total em reais");
+  await expect(itens(page).nth(1)).toContainText(/US\$\s500,00/);
+  await expect(lista(page).getByText("%")).toHaveCount(0);
+});
+
+test("se falta o preço de um ativo, diz qual, e sem nenhum preço não mostra valor", async ({ page }) => {
+  await abrirCom(page, { "b:MXRF11": 100, "b:SUMIU11": 3 });
+  await expect(total(page)).toContainText(/Soma parcial em reais\s*R\$\s1\.000,00/);
+  await expect(total(page)).toContainText("Sem preço agora: SUMIU11.");
+  await page.getByRole("button", { name: "Remover Maxi Renda FII" }).click();
+  await expect(total(page)).toContainText("Não dá para calcular agora");
+  await expect(total(page)).not.toContainText("R$");
+  await page.getByRole("button", { name: "Remover SUMIU11" }).click();
+  await expect(total(page)).toHaveCount(0);
+});

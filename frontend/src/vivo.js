@@ -23,15 +23,22 @@ function mudarEstado(novo) {
 /** Último preço conhecido: o ao vivo ou, sem ele, o da lista. */
 export const agora = (a) => vivos.get(a.id) ?? a;
 
+function escutar(id, f) {
+  if (!ouvintes.has(id)) ouvintes.set(id, new Set());
+  ouvintes.get(id).add(f);
+  return () => ouvintes.get(id).delete(f);
+}
 export function usePreco(a) {
-  return useSyncExternalStore(
-    (f) => {
-      if (!ouvintes.has(a.id)) ouvintes.set(a.id, new Set());
-      ouvintes.get(a.id).add(f);
-      return () => ouvintes.get(a.id).delete(f);
-    },
-    () => vivos.get(a.id),
-  ) ?? a;
+  return useSyncExternalStore((f) => escutar(a.id, f), () => vivos.get(a.id)) ?? a;
+}
+/** O preço atual de vários ativos, na mesma ordem. Serve para contas que juntam todos, como o total da carteira. */
+export function usePrecos(ativos) {
+  // O React compara o resultado com o anterior: um texto igual é igual, uma lista nova nunca é.
+  const texto = useSyncExternalStore(
+    (f) => { const parar = [...new Set(ativos.map((a) => a.id))].map((id) => escutar(id, f)); return () => parar.forEach((p) => p()); },
+    () => JSON.stringify(ativos.map((a) => agora(a).preco ?? null)),
+  );
+  return JSON.parse(texto);
 }
 export const useEstado = () =>
   useSyncExternalStore((f) => { ouvintesDoEstado.add(f); return () => ouvintesDoEstado.delete(f); }, () => estado);

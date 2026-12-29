@@ -1,4 +1,7 @@
 // Contas da página Minha carteira. Funções puras: não guardam nem enviam nada.
+import { num } from "./formato.js";
+
+const positivo = (v) => Number.isFinite(v) && v > 0;
 
 /**
  * Quanto vale um ativo da carteira: quantidade × preço.
@@ -6,8 +9,17 @@
  */
 export function valorDoAtivo(quantidade, preco) {
   if (!Number.isFinite(quantidade) || quantidade < 0) return null;
-  if (!Number.isFinite(preco) || preco <= 0) return null;
+  if (!positivo(preco)) return null;
   return quantidade * preco;
+}
+
+/**
+ * O preço em reais. Criptomoedas têm preço em dólar, então são multiplicadas pela cotação dele.
+ * Sem preço, sem cotação ou em outra moeda devolve null, para não somar dólar como se fosse real.
+ */
+export function emReais(preco, moeda, dolar) {
+  const cotacao = { BRL: 1, USD: dolar }[moeda];
+  return positivo(preco) && positivo(cotacao) ? preco * cotacao : null;
 }
 
 /**
@@ -21,10 +33,19 @@ export function calcularCarteira(itens) {
   return { total, ativos: ativos.map((a) => ({ ...a, parte: total > 0 ? (a.valor / total) * 100 : null })) };
 }
 
+/** Soma só os valores conhecidos. Não é o total da carteira: a tela precisa dizer o que ficou de fora. */
+export function somaConhecida(ativos) {
+  const valores = ativos.map((a) => a.valor).filter((v) => v != null);
+  return valores.length ? valores.reduce((s, v) => s + v, 0) : null;
+}
+
+/** "25,0%". Uma parte pequena não vira "0,0%", que daria a entender que o ativo não vale nada. */
+export const textoDaParte = (parte) => (parte < 0.1 ? "menos de 0,1%" : `${num(parte, 1)}%`);
+
 const ID = /^[cmbf]:./; // cripto, moeda, bolsa ou fundo, como em dados.js
 
 /** Quantidade que faz sentido guardar. Zero fica de fora: é o mesmo que não ter o ativo. */
-export const quantidadeValida = (q) => Number.isFinite(q) && q > 0;
+export const quantidadeValida = positivo;
 
 /**
  * Aproveita só o que é um ativo de verdade em dados que vieram de fora do código, como os do navegador.
