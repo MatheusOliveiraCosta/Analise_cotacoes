@@ -2,17 +2,16 @@ import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { buscar } from "./busca.js";
 import { apagarCarteira, guardarAtivo, removerAtivo, useCarteira } from "./carteira-salva.js";
 import { calcularCarteira, emReais, lerQuantidade, somaConhecida, textoDaParte, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
+import { CAIXA, ENTRADA, PRINCIPAL, SECUNDARIO, TEXTO_BOTAO } from "./estilos.js";
 import { moeda, simplificar } from "./formato.js";
 import { useFundos } from "./fundos.js";
-import { Icone, Simbolo } from "./pecas.jsx";
+import { Metas } from "./metas-carteira.jsx";
+import { apagarMetas, guardarMetas, useMetas } from "./metas-salvas.js";
+import { Confirmar, Icone, Simbolo } from "./pecas.jsx";
 import { usePreco, usePrecos } from "./vivo.js";
 
 const MOSTRA = 6; // resultados da busca
 const TIPOS = { c: "cripto", m: "moeda", b: "bolsa", f: "fundo" };
-const CAIXA = "flex items-center gap-2 h-11 px-3 rounded-lg bg-campo text-texto-3 focus-within:outline focus-within:outline-2 focus-within:outline-destaque";
-const ENTRADA = "flex-1 min-w-0 bg-transparent text-base text-texto placeholder:text-texto-3 outline-none";
-const PRINCIPAL = "h-11 px-5 rounded-lg bg-destaque text-sobre-destaque font-semibold hover:opacity-90";
-const SECUNDARIO = "h-11 px-4 rounded-lg border border-linha font-semibold hover:bg-campo";
 
 const temCotas = (a) => a.tipo === "bolsa" || a.tipo === "fundo";
 const emOncas = (a) => a.nome.endsWith("(onça)");
@@ -191,28 +190,17 @@ function Item({ a, quantidade, valor, valorOriginal, parte, semPreco, onGuardar,
         <Quantidade a={a} inicial={quantidade} botao="Salvar" onGuardar={(q) => { onGuardar(a, q); setEditando(false); }} onCancelar={() => setEditando(false)} />
       ) : (
         <div className="flex gap-5">
-          <button type="button" onClick={() => setEditando(true)} aria-label={`Editar ${a.nome}`} className="py-1.5 font-semibold underline underline-offset-4">Editar</button>
-          <button type="button" onClick={() => onRemover(a, quantidade)} aria-label={`Remover ${a.nome}`} className="py-1.5 font-semibold underline underline-offset-4">Remover</button>
+          <button type="button" onClick={() => setEditando(true)} aria-label={`Editar ${a.nome}`} className={TEXTO_BOTAO}>Editar</button>
+          <button type="button" onClick={() => onRemover(a, quantidade)} aria-label={`Remover ${a.nome}`} className={TEXTO_BOTAO}>Remover</button>
         </div>
       )}
     </li>
   );
 }
 
-function ApagarTudo({ onApagar }) {
-  const [confirmando, setConfirmando] = useState(false);
-  if (!confirmando) return <button type="button" onClick={() => setConfirmando(true)} className="self-start py-1.5 font-semibold underline underline-offset-4">Apagar tudo</button>;
-  return (
-    <div role="group" aria-label="Confirmar apagar tudo" className="flex flex-wrap items-center gap-2">
-      <span className="w-full">Apagar todos os ativos da carteira? Não dá para desfazer.</span>
-      <button type="button" autoFocus onClick={onApagar} className={`${SECUNDARIO} text-queda`}>Sim, apagar tudo</button>
-      <button type="button" onClick={() => setConfirmando(false)} className={SECUNDARIO}>Cancelar</button>
-    </div>
-  );
-}
-
 export function Carteira({ ativos, erro }) {
   const itens = useCarteira();
+  const metas = useMetas();
   const temFundo = itens.some((x) => x.id.startsWith("f:"));
   const [fundos, erroFundos] = useFundos(temFundo);
   const [aviso, setAviso] = useState(null); // { texto, desfazer }
@@ -230,8 +218,9 @@ export function Carteira({ ativos, erro }) {
     setAviso({ texto: `${a.nome} saiu da carteira.`, desfazer: () => guardar(a, q, `${a.nome} voltou para a carteira.`) });
   }
   function apagar() {
-    setNaoGuardou(!apagarCarteira());
-    setAviso({ texto: "Carteira apagada deste navegador." });
+    const apagou = [apagarCarteira(), apagarMetas()];
+    setNaoGuardou(apagou.includes(false));
+    setAviso({ texto: metas ? "Carteira e metas apagadas deste navegador." : "Carteira apagada deste navegador." });
   }
   /** Um ativo pode sair das listas ou ainda não ter chegado: ele continua na carteira, identificado pelo código. */
   const ativoDe = (id) => porId.get(id) ?? { id, tipo: TIPOS[id[0]], nome: id.slice(2), cod: id.slice(2), sigla: "F" };
@@ -242,7 +231,7 @@ export function Carteira({ ativos, erro }) {
       <div>
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight">Minha carteira</h1>
         <p className="mt-2 text-base text-texto-2 max-w-[65ch]">
-          Anote o que você já tem e veja quanto vale hoje. A lista fica só neste navegador: não é enviada para ninguém.
+          Anote o que você já tem e veja quanto vale hoje. A lista e as metas ficam só neste navegador: nada é enviado para ninguém.
         </p>
       </div>
       {erro && <p role="alert" className="border border-queda text-queda rounded-lg px-5 py-3">Não foi possível carregar os preços ({erro}). Sua carteira continua guardada. Tente recarregar a página.</p>}
@@ -259,11 +248,13 @@ export function Carteira({ ativos, erro }) {
           {itens.length ? (
             <>
               <Lista itens={itens} ativoDe={ativoDe} dolar={dolar} carregando={carregando} onGuardar={guardar} onRemover={remover} />
-              <ApagarTudo onApagar={apagar} />
+              <Confirmar botao="Apagar tudo" pergunta={`Apagar todos os ativos ${metas ? "e as metas" : "da carteira"}? Não dá para desfazer.`} onSim={apagar} />
             </>
           ) : <p className="text-texto-2">Sua carteira está vazia. Busque um ativo e diga quanto você tem dele.</p>}
         </section>
       </div>
+
+      <Metas metas={metas} onGuardar={(m) => setNaoGuardou(!guardarMetas(m))} onApagar={() => setNaoGuardou(!apagarMetas())} />
 
       <footer className="border-t border-linha pt-5 text-xs leading-relaxed text-texto-3">
         Os preços vêm de fontes públicas e podem ter atraso ou erro. Criptomoedas têm preço em dólar, convertido para reais pela cotação do momento. O CoinView só faz a conta: não recomenda investimentos.
