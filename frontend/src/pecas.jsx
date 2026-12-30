@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { SECUNDARIO, TEXTO_BOTAO } from "./estilos.js";
 import { corDe, moeda, pct } from "./formato.js";
 import { alternarFavorito, useFavoritos } from "./favoritos.js";
 import { usePreco } from "./vivo.js";
@@ -58,6 +60,19 @@ export function PrecoVivo({ a }) {
 }
 export function DiaVivo({ a, className }) {
   return <Variacao v={usePreco(a).dia} className={className} />;
+}
+
+/** Botão para o que não dá para desfazer: só age depois de a pessoa confirmar. */
+export function Confirmar({ botao, pergunta, onSim }) {
+  const [confirmando, setConfirmando] = useState(false);
+  if (!confirmando) return <button type="button" onClick={() => setConfirmando(true)} className={`self-start ${TEXTO_BOTAO}`}>{botao}</button>;
+  return (
+    <div role="group" aria-label={`Confirmar: ${botao}`} className="flex flex-wrap items-center gap-2">
+      <span className="w-full">{pergunta}</span>
+      <button type="button" autoFocus onClick={onSim} className={`${SECUNDARIO} text-queda`}>Sim, {botao.toLowerCase()}</button>
+      <button type="button" onClick={() => setConfirmando(false)} className={SECUNDARIO}>Cancelar</button>
+    </div>
+  );
 }
 
 export function Marca() {
