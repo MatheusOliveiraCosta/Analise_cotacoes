@@ -5,7 +5,7 @@ import { calcularCarteira, emReais, lerQuantidade, somaConhecida, textoDaParte, 
 import { CAIXA, ENTRADA, PRINCIPAL, SECUNDARIO, TEXTO_BOTAO } from "./estilos.js";
 import { moeda, simplificar } from "./formato.js";
 import { useFundos } from "./fundos.js";
-import { Metas } from "./metas-carteira.jsx";
+import { Comparacao, Metas } from "./metas-carteira.jsx";
 import { apagarMetas, guardarMetas, useMetas } from "./metas-salvas.js";
 import { Confirmar, Icone, Simbolo } from "./pecas.jsx";
 import { usePreco, usePrecos } from "./vivo.js";
@@ -154,14 +154,19 @@ function Total({ ativos, total, dolar, carregando }) {
   );
 }
 
-/** Junta cada ativo com o preço de agora. Fica separado da página para um preço novo não redesenhar a busca. */
-function Lista({ itens, ativoDe, dolar, carregando, onGuardar, onRemover }) {
+/** Junta cada ativo com o preço de agora. Quem usa fica separado da página, para um preço novo não redesenhar a busca. */
+function useValores({ itens, ativoDe, dolar }) {
   const lista = itens.map((x) => ({ ...x, a: ativoDe(x.id) }));
   const precos = usePrecos(dolar ? [...lista.map((x) => x.a), dolar] : lista.map((x) => x.a));
   const cotacao = dolar ? precos.at(-1) : null;
-  const { total, ativos } = calcularCarteira(lista.map((x, i) => ({
+  const carteira = calcularCarteira(lista.map((x, i) => ({
     ...x, valorOriginal: valorDoAtivo(x.quantidade, precos[i]), precoEmReais: emReais(precos[i], x.a.moeda, cotacao),
   })));
+  return { ...carteira, cotacao };
+}
+
+function Lista({ itens, ativoDe, dolar, carregando, onGuardar, onRemover }) {
+  const { total, ativos, cotacao } = useValores({ itens, ativoDe, dolar });
   return (
     <>
       <Total ativos={ativos} total={total} dolar={cotacao} carregando={itens.some((x) => carregando(x.id))} />
@@ -170,6 +175,11 @@ function Lista({ itens, ativoDe, dolar, carregando, onGuardar, onRemover }) {
       </ul>
     </>
   );
+}
+
+function CarteiraEMeta({ itens, ativoDe, dolar, carregando, metas }) {
+  const { ativos } = useValores({ itens, ativoDe, dolar });
+  return <Comparacao ativos={ativos} metas={metas} carregando={itens.some((x) => carregando(x.id))} />;
 }
 
 function Item({ a, quantidade, valor, valorOriginal, parte, semPreco, onGuardar, onRemover }) {
@@ -254,7 +264,8 @@ export function Carteira({ ativos, erro }) {
         </section>
       </div>
 
-      <Metas metas={metas} onGuardar={(m) => setNaoGuardou(!guardarMetas(m))} onApagar={() => setNaoGuardou(!apagarMetas())} />
+      <Metas metas={metas} onGuardar={(m) => setNaoGuardou(!guardarMetas(m))} onApagar={() => setNaoGuardou(!apagarMetas())}
+        comparacao={metas && <CarteiraEMeta itens={itens} ativoDe={ativoDe} dolar={dolar} carregando={carregando} metas={metas} />} />
 
       <footer className="border-t border-linha pt-5 text-xs leading-relaxed text-texto-3">
         Os preços vêm de fontes públicas e podem ter atraso ou erro. Criptomoedas têm preço em dólar, convertido para reais pela cotação do momento. O CoinView só faz a conta: não recomenda investimentos.
