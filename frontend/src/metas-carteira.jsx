@@ -81,7 +81,16 @@ function Definidas({ metas }) {
   );
 }
 
-/** A barra vai até a parte de hoje, e o traço marca a meta. Sem verde nem vermelho: estar acima ou abaixo não é bom nem ruim. */
+/** A barra vai até a parte do tipo na carteira, e o traço marca a meta. Sem verde nem vermelho: estar acima ou abaixo não é bom nem ruim. */
+export function Barra({ atual, meta }) {
+  return (
+    <span aria-hidden="true" className="relative my-1 h-2 rounded-sm bg-campo">
+      <span className="block h-full rounded-sm bg-texto-3" style={{ width: `${atual}%` }} />
+      <span className="absolute -inset-y-1 w-[3px] -translate-x-1/2 bg-destaque" style={{ left: `${meta}%` }} />
+    </span>
+  );
+}
+
 function Desvio({ tipo, valor, atual, meta, valorDaMeta, desvio }) {
   return (
     <li className="py-4 border-b border-linha flex flex-col gap-2">
@@ -89,10 +98,7 @@ function Desvio({ tipo, valor, atual, meta, valorDaMeta, desvio }) {
         <span className="font-semibold">{ABAS[tipo].nome}</span>
         <span className="font-semibold tabular-nums">{textoDoDesvio(desvio)}</span>
       </span>
-      <span aria-hidden="true" className="relative my-1 h-2 rounded-sm bg-campo">
-        <span className="block h-full rounded-sm bg-texto-3" style={{ width: `${atual}%` }} />
-        <span className="absolute -inset-y-1 w-[3px] -translate-x-1/2 bg-destaque" style={{ left: `${meta}%` }} />
-      </span>
+      <Barra atual={atual} meta={meta} />
       <span className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-texto-2 tabular-nums">
         <span>Hoje: {valor > 0 && atual === 0 ? "menos de 0,01" : textoDaPorcentagem(atual)}% ({moeda(valor, "BRL")})</span>
         <span>Meta: {textoDaPorcentagem(meta)}% ({moeda(valorDaMeta, "BRL")})</span>

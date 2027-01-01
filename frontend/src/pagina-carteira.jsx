@@ -8,6 +8,7 @@ import { useFundos } from "./fundos.js";
 import { Comparacao, Metas } from "./metas-carteira.jsx";
 import { apagarMetas, guardarMetas, useMetas } from "./metas-salvas.js";
 import { Confirmar, Icone, Simbolo } from "./pecas.jsx";
+import { Simulador } from "./simulador.jsx";
 import { usePreco, usePrecos } from "./vivo.js";
 
 const MOSTRA = 6; // resultados da busca
@@ -182,6 +183,11 @@ function CarteiraEMeta({ itens, ativoDe, dolar, carregando, metas }) {
   return <Comparacao ativos={ativos} metas={metas} carregando={itens.some((x) => carregando(x.id))} />;
 }
 
+function CarteiraESimulador({ itens, ativoDe, dolar, metas }) {
+  const { ativos } = useValores({ itens, ativoDe, dolar });
+  return <Simulador ativos={ativos} metas={metas} />;
+}
+
 function Item({ a, quantidade, valor, valorOriginal, parte, semPreco, onGuardar, onRemover }) {
   const [editando, setEditando] = useState(false);
   const emDolar = a.moeda === "USD" && valorOriginal != null;
@@ -266,6 +272,7 @@ export function Carteira({ ativos, erro }) {
 
       <Metas metas={metas} onGuardar={(m) => setNaoGuardou(!guardarMetas(m))} onApagar={() => setNaoGuardou(!apagarMetas())}
         comparacao={metas && <CarteiraEMeta itens={itens} ativoDe={ativoDe} dolar={dolar} carregando={carregando} metas={metas} />} />
+      {metas && <CarteiraESimulador itens={itens} ativoDe={ativoDe} dolar={dolar} metas={metas} />}
 
       <footer className="border-t border-linha pt-5 text-xs leading-relaxed text-texto-3">
         Os preços vêm de fontes públicas e podem ter atraso ou erro. Criptomoedas têm preço em dólar, convertido para reais pela cotação do momento. O CoinView só faz a conta: não recomenda investimentos.
