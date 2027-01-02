@@ -52,6 +52,13 @@ test("remover tira só o ativo escolhido", async () => {
   assert.deepEqual((await abrirPagina()).carteira(), [{ id: "m:USD", quantidade: 5 }]);
 });
 
+test("trocar a carteira põe a lista nova no lugar da antiga e a guarda", async () => {
+  const p = await abrirPagina();
+  p.guardarAtivo("b:MXRF11", 10);
+  assert.equal(p.trocarCarteira([{ id: "m:USD", quantidade: 5 }, { id: "m:EUR", quantidade: 0 }]), true);
+  assert.deepEqual((await abrirPagina()).carteira(), [{ id: "m:USD", quantidade: 5 }]); // a quantidade zero não entra
+});
+
 test("apagar tudo não deixa nada da carteira no navegador e não mexe no resto", async () => {
   guardado.set("favoritos", '["m:USD"]');
   const p = await abrirPagina();

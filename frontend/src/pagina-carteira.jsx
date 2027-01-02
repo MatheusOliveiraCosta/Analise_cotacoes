@@ -1,7 +1,8 @@
 import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { buscar } from "./busca.js";
-import { apagarCarteira, guardarAtivo, removerAtivo, useCarteira } from "./carteira-salva.js";
+import { apagarCarteira, guardarAtivo, removerAtivo, trocarCarteira, useCarteira } from "./carteira-salva.js";
 import { calcularCarteira, emReais, lerQuantidade, somaConhecida, textoDaParte, textoDaQuantidade, valorDoAtivo } from "./carteira.js";
+import { Copia } from "./copia-carteira.jsx";
 import { CAIXA, ENTRADA, PRINCIPAL, SECUNDARIO, TEXTO_BOTAO } from "./estilos.js";
 import { moeda, simplificar } from "./formato.js";
 import { useFundos } from "./fundos.js";
@@ -238,6 +239,12 @@ export function Carteira({ ativos, erro }) {
     setNaoGuardou(apagou.includes(false));
     setAviso({ texto: metas ? "Carteira e metas apagadas deste navegador." : "Carteira apagada deste navegador." });
   }
+  function importar(lido) {
+    const guardou = [trocarCarteira(lido.itens), lido.metas ? guardarMetas(lido.metas) : apagarMetas()].every(Boolean);
+    setNaoGuardou(!guardou);
+    setAviso(null); // um "Desfazer" antigo mexeria na carteira nova
+    return guardou;
+  }
   /** Um ativo pode sair das listas ou ainda não ter chegado: ele continua na carteira, identificado pelo código. */
   const ativoDe = (id) => porId.get(id) ?? { id, tipo: TIPOS[id[0]], nome: id.slice(2), cod: id.slice(2), sigla: "F" };
   const carregando = (id) => (id.startsWith("f:") ? !fundos && !erroFundos : !ativos.length && !erro);
@@ -273,6 +280,7 @@ export function Carteira({ ativos, erro }) {
       <Metas metas={metas} onGuardar={(m) => setNaoGuardou(!guardarMetas(m))} onApagar={() => setNaoGuardou(!apagarMetas())}
         comparacao={metas && <CarteiraEMeta itens={itens} ativoDe={ativoDe} dolar={dolar} carregando={carregando} metas={metas} />} />
       {metas && <CarteiraESimulador itens={itens} ativoDe={ativoDe} dolar={dolar} metas={metas} />}
+      <Copia itens={itens} metas={metas} onImportar={importar} />
 
       <footer className="border-t border-linha pt-5 text-xs leading-relaxed text-texto-3">
         Os preços vêm de fontes públicas e podem ter atraso ou erro. Criptomoedas têm preço em dólar, convertido para reais pela cotação do momento. O CoinView só faz a conta: não recomenda investimentos.
