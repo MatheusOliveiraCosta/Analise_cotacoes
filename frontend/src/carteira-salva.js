@@ -16,3 +16,5 @@ export function guardarAtivo(id, quantidade) {
 }
 export const removerAtivo = (id) => trocar(atual().filter((x) => x.id !== id));
 export const apagarCarteira = () => trocar([]);
+/** Põe uma lista inteira no lugar da atual, como ao importar um arquivo. */
+export const trocarCarteira = (itens) => trocar(limparItens(itens));
